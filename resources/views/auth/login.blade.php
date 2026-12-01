@@ -376,7 +376,12 @@
                         </div>
                     @endif
 
-                    <form action="{{ route('login.process') }}" method="POST" class="login-form">
+                    <form
+                        action="{{ route('login.process') }}"
+                        method="POST"
+                        class="login-form"
+                        autocomplete="off"
+                    >
                         @csrf
 
                         <div class="mb-3">
@@ -391,8 +396,10 @@
                                     name="email"
                                     class="form-control"
                                     placeholder="nama@gmail.com"
-                                    value="{{ old('email') }}"
-                                    autocomplete="email"
+                                    value=""
+                                    autocomplete="off"
+                                    readonly
+                                    onfocus="this.removeAttribute('readonly')"
                                     required
                                     autofocus
                                 >
@@ -411,7 +418,10 @@
                                     name="password"
                                     class="form-control"
                                     placeholder="Masukkan password"
-                                    autocomplete="current-password"
+                                    value=""
+                                    autocomplete="new-password"
+                                    readonly
+                                    onfocus="this.removeAttribute('readonly')"
                                     required
                                 >
                             </div>

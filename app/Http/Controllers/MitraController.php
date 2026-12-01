@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Jurusan;
 use App\Models\Mitra;
+use App\Models\PicMitra;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +40,7 @@ class MitraController extends Controller
     {
         $filters = $this->validatedFilters($request);
         $query = $this->filteredMitraQuery($filters);
-        $query->with('jurusans:id_jurusan,id_mitra,nama_jurusan');
+        $query->with('jurusans:id_jurusan_mitra,id_mitra,nama_jurusan');
 
         if ($request->user()->isPimpinan()) {
             $query->with('user:id_user,nama');
@@ -68,7 +71,16 @@ class MitraController extends Controller
         $query = $this->filteredMitraQuery(
             $filters
         )
-            ->with('user:id_user,nama')
+            ->with([
+                'jurusans' => static fn (HasMany $query) => $query
+                    ->select('id_jurusan_mitra', 'id_mitra', 'nama_jurusan')
+                    ->orderBy('nama_jurusan'),
+                'pics' => static fn (HasMany $query) => $query
+                    ->select('id_pic', 'id_mitra', 'nama_pic', 'jabatan', 'email', 'no_whatsapp', 'status')
+                    ->with('jurusans:id_jurusan_mitra,id_mitra,nama_jurusan')
+                    ->orderBy('nama_pic'),
+                'user:id_user,nama',
+            ])
             ->orderBy('id_mitra');
 
         return response()->streamDownload(
@@ -84,6 +96,11 @@ class MitraController extends Controller
                 fputcsv($output, [
                     'Nama Mitra',
                     'Kategori Mitra',
+                    'Jurusan / Program Studi',
+                    'Nomor Kontak Jurusan',
+                    'Nama PIC',
+                    'Nomor WhatsApp PIC',
+                    'Email PIC',
                     'Alamat',
                     'Website',
                     'Email',
@@ -92,18 +109,41 @@ class MitraController extends Controller
                     'Status Mitra',
                     'Diinput Oleh',
                 ], ';', '"', '');
+
                 foreach ($query->lazy() as $mitra) {
-                    fputcsv($output, [
-                        $this->spreadsheetSafeValue($mitra->nama_mitra),
-                        $this->spreadsheetSafeValue($mitra->bidang_usaha),
-                        $this->spreadsheetSafeValue($mitra->alamat),
-                        $this->spreadsheetSafeValue($mitra->website ?? ''),
-                        $this->spreadsheetSafeValue($mitra->email ?? ''),
-                        $this->spreadsheetSafeValue($mitra->no_telepon ?? ''),
-                        $this->spreadsheetSafeValue($mitra->sumber_data ?? ''),
-                        $this->spreadsheetSafeValue($mitra->status),
-                        $this->spreadsheetSafeValue($mitra->user?->nama ?? 'Tidak tercatat'),
-                    ], ';', '"', '');
+                    $isEducationalMitra = in_array($mitra->bidang_usaha, ['Sekolah', 'Perguruan Tinggi'], true);
+                    $jurusans = $isEducationalMitra ? $mitra->jurusans : collect();
+
+                    if ($jurusans->isEmpty()) {
+                        if ($mitra->pics->isEmpty()) {
+                            $this->writeMitraExportRow($output, $mitra, null, null);
+                        } else {
+                            foreach ($mitra->pics as $pic) {
+                                $this->writeMitraExportRow($output, $mitra, null, $pic);
+                            }
+                        }
+
+                        continue;
+                    }
+
+                    foreach ($jurusans as $jurusan) {
+                        $assignedPics = $mitra->pics
+                            ->filter(static fn (PicMitra $pic): bool => $pic->jurusans->contains('id_jurusan_mitra', $jurusan->id_jurusan_mitra));
+
+                        if ($assignedPics->isEmpty()) {
+                            $this->writeMitraExportRow($output, $mitra, $jurusan, null);
+
+                            continue;
+                        }
+
+                        foreach ($assignedPics as $pic) {
+                            $this->writeMitraExportRow($output, $mitra, $jurusan, $pic);
+                        }
+                    }
+
+                    foreach ($mitra->pics->filter(static fn (PicMitra $pic): bool => $pic->jurusans->isEmpty()) as $pic) {
+                        $this->writeMitraExportRow($output, $mitra, null, $pic);
+                    }
                 }
 
                 fclose($output);
@@ -161,6 +201,29 @@ class MitraController extends Controller
         return $value;
     }
 
+    /**
+     * @param  resource  $output
+     */
+    private function writeMitraExportRow(mixed $output, Mitra $mitra, ?Jurusan $jurusan, ?PicMitra $pic): void
+    {
+        fputcsv($output, [
+            $this->spreadsheetSafeValue($mitra->nama_mitra),
+            $this->spreadsheetSafeValue($mitra->bidang_usaha),
+            $this->spreadsheetSafeValue($jurusan?->nama_jurusan ?? ''),
+            $this->spreadsheetSafeValue($jurusan?->no_telepon ?? ''),
+            $this->spreadsheetSafeValue($pic?->nama_pic ?? ''),
+            $this->spreadsheetSafeValue($pic?->no_whatsapp ?? ''),
+            $this->spreadsheetSafeValue($pic?->email ?? ''),
+            $this->spreadsheetSafeValue($mitra->alamat),
+            $this->spreadsheetSafeValue($mitra->website ?? ''),
+            $this->spreadsheetSafeValue($mitra->email ?? ''),
+            $this->spreadsheetSafeValue($mitra->no_telepon ?? ''),
+            $this->spreadsheetSafeValue($mitra->sumber_data ?? ''),
+            $this->spreadsheetSafeValue($mitra->status),
+            $this->spreadsheetSafeValue($mitra->user?->nama ?? 'Tidak tercatat'),
+        ], ';', '"', '');
+    }
+
     /*
     |--------------------------------------------------------------------------
     | CREATE
@@ -191,9 +254,9 @@ class MitraController extends Controller
 
         $matches = Mitra::query()
             ->with([
-                'jurusans:id_jurusan,id_mitra,nama_jurusan,no_telepon',
+                'jurusans:id_jurusan_mitra,id_mitra,nama_jurusan,no_telepon,email,jenis_email',
                 'pics:id_pic,id_mitra,nama_pic,jabatan,email,no_whatsapp,status',
-                'pics.jurusans:id_jurusan',
+                'pics.jurusans:id_jurusan_mitra',
             ])
             ->select([
                 'id_mitra',
@@ -212,7 +275,7 @@ class MitraController extends Controller
             ->get()
             ->map(static function (Mitra $mitra): array {
                 $allJurusanKeys = $mitra->jurusans
-                    ->map(static fn ($jurusan): string => 'id:'.$jurusan->id_jurusan)
+                    ->map(static fn ($jurusan): string => 'id:'.$jurusan->id_jurusan_mitra)
                     ->all();
 
                 return [
@@ -227,15 +290,17 @@ class MitraController extends Controller
                     'status' => $mitra->status,
                     'jurusans' => $mitra->jurusans
                         ->map(static fn ($jurusan): array => [
-                            'id' => $jurusan->id_jurusan,
+                            'id' => $jurusan->id_jurusan_mitra,
                             'name' => $jurusan->nama_jurusan,
                             'phone' => $jurusan->no_telepon,
+                            'email' => $jurusan->email,
+                            'jenis_email' => $jurusan->jenis_email,
                         ])
                         ->all(),
                     'pics' => $mitra->pics
                         ->map(static function ($pic) use ($allJurusanKeys): array {
                             $linkedJurusanKeys = $pic->jurusans
-                                ->map(static fn ($jurusan): string => 'id:'.$jurusan->id_jurusan)
+                                ->map(static fn ($jurusan): string => 'id:'.$jurusan->id_jurusan_mitra)
                                 ->all();
                             $handlesAllJurusans = $allJurusanKeys !== []
                                 && array_diff($allJurusanKeys, $linkedJurusanKeys) === []
@@ -618,6 +683,12 @@ class MitraController extends Controller
             'jurusans.*.id' => ['nullable', 'integer'],
             'jurusans.*.nama' => ['nullable', 'string', 'max:255'],
             'jurusans.*.no_telepon' => ['nullable', 'regex:/\A[0-9]{1,13}\z/'],
+            'jurusans.*.email' => $request->input('kategori_mitra') === 'Perguruan Tinggi'
+                ? ['nullable', 'email', 'max:255']
+                : ['nullable'],
+            'jurusans.*.jenis_email' => $request->input('kategori_mitra') === 'Perguruan Tinggi'
+                ? ['nullable', 'required_with:jurusans.*.email', Rule::in(['Jurusan', 'Program Studi', 'Fakultas'])]
+                : ['nullable'],
 
         ];
 
@@ -640,6 +711,10 @@ class MitraController extends Controller
             'email.max' => 'Email mitra maksimal 255 karakter.',
             'email_pic.email' => 'Format email PIC tidak valid.',
             'email_pic.max' => 'Email PIC maksimal 255 karakter.',
+            'jurusans.*.email.email' => 'Format email jurusan, program studi, atau fakultas tidak valid.',
+            'jurusans.*.email.max' => 'Email jurusan, program studi, atau fakultas maksimal 255 karakter.',
+            'jurusans.*.jenis_email.required_with' => 'Pilih apakah email tersebut untuk jurusan, program studi, atau fakultas.',
+            'jurusans.*.jenis_email.in' => 'Pilih apakah email tersebut milik jurusan, program studi, atau fakultas.',
             'no_telepon.regex' => 'Nomor kontak mitra hanya boleh berisi angka dan maksimal 13 digit.',
             'no_whatsapp_pic.regex' => 'Nomor WhatsApp PIC hanya boleh berisi angka dan maksimal 13 digit.',
             'nama_mitra.unique' => 'Nama mitra sudah terdaftar. Pilih data dari dropdown untuk menambahkan PIC atau jurusan baru.',
@@ -743,7 +818,35 @@ class MitraController extends Controller
                 return ! in_array(mb_strtolower(trim($jurusan['nama'])), $existingJurusanNames, true);
             });
 
-        return $hasNewPic || $hasNewJurusan;
+        $existingJurusans = $mitra->jurusans()
+            ->get(['id_jurusan_mitra', 'nama_jurusan', 'email', 'jenis_email']);
+        $hasUpdatedJurusanEmail = ($data['bidang_usaha'] ?? null) === 'Perguruan Tinggi'
+            && collect($data['jurusans'] ?? [])
+                ->contains(static function ($jurusan) use ($existingJurusans): bool {
+                    if (! is_array($jurusan) || ! array_key_exists('email', $jurusan)) {
+                        return false;
+                    }
+
+                    $existingJurusan = filled($jurusan['id'] ?? null)
+                        ? $existingJurusans->first(
+                            static fn ($existing): bool => (int) $existing->id_jurusan_mitra === (int) $jurusan['id']
+                        )
+                        : $existingJurusans->first(
+                            static fn ($existing): bool => mb_strtolower(trim($existing->nama_jurusan))
+                                === mb_strtolower(trim($jurusan['nama'] ?? ''))
+                        );
+
+                    return $existingJurusan
+                        && (
+                            ($existingJurusan->email ?? null) !== ($jurusan['email'] ?? null)
+                            || (
+                                filled($jurusan['email'] ?? null)
+                                && ($existingJurusan->jenis_email ?? null) !== ($jurusan['jenis_email'] ?? null)
+                            )
+                        );
+                });
+
+        return $hasNewPic || $hasNewJurusan || $hasUpdatedJurusanEmail;
     }
 
     /** @param array<string, mixed> $data */
@@ -776,6 +879,13 @@ class MitraController extends Controller
             $attributes = [
                 'nama_jurusan' => $row['nama'],
                 'no_telepon' => $jurusanNumber,
+                'email' => $data['bidang_usaha'] === 'Perguruan Tinggi'
+                    ? ($row['email'] ?? null)
+                    : null,
+                'jenis_email' => $data['bidang_usaha'] === 'Perguruan Tinggi'
+                    && filled($row['email'] ?? null)
+                    ? ($row['jenis_email'] ?? null)
+                    : null,
             ];
             if ($jurusan) {
                 $jurusan->update($attributes);
@@ -783,14 +893,14 @@ class MitraController extends Controller
                 $jurusan = $mitra->jurusans()->create($attributes);
             }
 
-            $submittedJurusanIds[] = $jurusan->id_jurusan;
-            $resolvedJurusanIds[filled($row['id'] ?? null) ? 'id:'.$jurusan->id_jurusan : 'index:'.$rowIndex] = $jurusan->id_jurusan;
+            $submittedJurusanIds[] = $jurusan->id_jurusan_mitra;
+            $resolvedJurusanIds[filled($row['id'] ?? null) ? 'id:'.$jurusan->id_jurusan_mitra : 'index:'.$rowIndex] = $jurusan->id_jurusan_mitra;
 
         }
 
         if (array_key_exists('jurusans_present', $data)) {
             $mitra->jurusans()
-                ->when($submittedJurusanIds !== [], fn ($query) => $query->whereNotIn('id_jurusan', $submittedJurusanIds))
+                ->when($submittedJurusanIds !== [], fn ($query) => $query->whereNotIn('id_jurusan_mitra', $submittedJurusanIds))
                 ->when($submittedJurusanIds === [], fn ($query) => $query)
                 ->get()
                 ->each(function ($jurusan): void {
@@ -841,10 +951,10 @@ class MitraController extends Controller
                 ->values();
             abort_unless(! $selectsAllJurusans || $selectedDepartmentKeys->isEmpty(), 422);
             $jurusanIds = $selectsAllJurusans
-                ? $mitra->jurusans()->pluck('id_jurusan')->map(fn ($id): int => (int) $id)->values()
+                ? $mitra->jurusans()->pluck('id_jurusan_mitra')->map(fn ($id): int => (int) $id)->values()
                 : $selectedDepartmentKeys;
             abort_unless(
-                $mitra->jurusans()->whereIn('id_jurusan', $jurusanIds)->count() === $jurusanIds->count(),
+                $mitra->jurusans()->whereIn('id_jurusan_mitra', $jurusanIds)->count() === $jurusanIds->count(),
                 404
             );
 

@@ -58,7 +58,7 @@
                                 </div>
                             </div>
 
-                            @if ($user->isAdmin())
+                            @if ($user->isAdmin() || $user->isPimpinan())
                                 <div class="d-flex flex-wrap justify-content-center gap-2">
                                     <button
                                         type="button"

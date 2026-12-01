@@ -89,18 +89,52 @@
     </section>
 
     @if ($mitra->jurusans->isNotEmpty())
+        @php
+            $jurusanLabel = $mitra->bidang_usaha === 'Perguruan Tinggi'
+                ? 'Program Studi'
+                : 'Jurusan';
+        @endphp
         <section class="card mb-4" aria-labelledby="jurusan-information-title">
             <div class="card-body p-4">
-                <h3 class="h5 fw-bold mb-3" id="jurusan-information-title">Jurusan / Program Studi</h3>
+                <h3 class="h5 fw-bold mb-3" id="jurusan-information-title">{{ $jurusanLabel }}</h3>
                 <div class="table-responsive">
-                    <table class="table table-bordered align-middle mb-0">
-                        <thead><tr><th>Jurusan / Program Studi</th><th>Nomor Kontak Jurusan / Program Studi</th><th>Nama PIC</th><th>Nomor PIC</th></tr></thead>
+                    <table class="table table-bordered align-middle text-center mb-0">
+                        <thead>
+                            <tr>
+                                <th>{{ $jurusanLabel }}</th>
+                                <th>Nomor Kontak {{ $jurusanLabel }}</th>
+                                @if ($mitra->bidang_usaha === 'Perguruan Tinggi')
+                                    <th>Email</th>
+                                    <th>Email ini untuk</th>
+                                @endif
+                                <th>Nama PIC</th>
+                                <th>Nomor PIC</th>
+                            </tr>
+                        </thead>
                         <tbody>
                             @foreach ($mitra->jurusans as $jurusan)
                                 @forelse ($jurusan->pics as $pic)
-                                    <tr><td>{{ $jurusan->nama_jurusan }}</td><td>{{ $jurusan->no_telepon ?: '-' }}</td><td>{{ $pic->nama_pic }}</td><td>{{ $pic->no_whatsapp }}</td></tr>
+                                    <tr>
+                                        <td>{{ $jurusan->nama_jurusan }}</td>
+                                        <td>{{ $jurusan->no_telepon ?: '-' }}</td>
+                                        @if ($mitra->bidang_usaha === 'Perguruan Tinggi')
+                                            <td>{{ $jurusan->email ?: '-' }}</td>
+                                            <td>{{ $jurusan->jenis_email ?: '-' }}</td>
+                                        @endif
+                                        <td>{{ $pic->nama_pic }}</td>
+                                        <td>{{ $pic->no_whatsapp }}</td>
+                                    </tr>
                                 @empty
-                                    <tr><td>{{ $jurusan->nama_jurusan }}</td><td>{{ $jurusan->no_telepon ?: '-' }}</td><td>-</td><td>-</td></tr>
+                                    <tr>
+                                        <td>{{ $jurusan->nama_jurusan }}</td>
+                                        <td>{{ $jurusan->no_telepon ?: '-' }}</td>
+                                        @if ($mitra->bidang_usaha === 'Perguruan Tinggi')
+                                            <td>{{ $jurusan->email ?: '-' }}</td>
+                                            <td>{{ $jurusan->jenis_email ?: '-' }}</td>
+                                        @endif
+                                        <td>-</td>
+                                        <td>-</td>
+                                    </tr>
                                 @endforelse
                             @endforeach
                         </tbody>
@@ -109,11 +143,16 @@
             </div>
         </section>
     @elseif (in_array($mitra->bidang_usaha, ['Sekolah', 'Perguruan Tinggi'], true))
+        @php
+            $jurusanLabel = $mitra->bidang_usaha === 'Perguruan Tinggi'
+                ? 'Program Studi'
+                : 'Jurusan';
+        @endphp
         <section class="card mb-4" aria-labelledby="jurusan-information-title">
             <div class="card-body p-4">
-                <h3 class="h5 fw-bold mb-3" id="jurusan-information-title">Jurusan / Program Studi</h3>
+                <h3 class="h5 fw-bold mb-3" id="jurusan-information-title">{{ $jurusanLabel }}</h3>
                 <div class="rounded-3 border bg-light p-3 text-muted">
-                    Belum ada jurusan atau program studi yang tersimpan untuk mitra ini.
+                    Belum ada {{ strtolower($jurusanLabel) }} yang tersimpan untuk mitra ini.
                 </div>
             </div>
         </section>

@@ -324,9 +324,9 @@
 
                 @php
                     $pic = $mitra->pics->first();
-                    $allJurusanKeys = $mitra->jurusans->map(fn ($jurusan) => 'id:'.$jurusan->id_jurusan)->all();
+                    $allJurusanKeys = $mitra->jurusans->map(fn ($jurusan) => 'id:'.$jurusan->id_jurusan_mitra)->all();
                     $extraPicRows = old('pics', $mitra->pics->skip(1)->map(function ($extraPic) use ($allJurusanKeys) {
-                        $linkedJurusanKeys = $extraPic->jurusans->map(fn ($jurusan) => 'id:'.$jurusan->id_jurusan)->all();
+                        $linkedJurusanKeys = $extraPic->jurusans->map(fn ($jurusan) => 'id:'.$jurusan->id_jurusan_mitra)->all();
                         $handlesAllJurusans = $allJurusanKeys !== []
                             && array_diff($allJurusanKeys, $linkedJurusanKeys) === []
                             && array_diff($linkedJurusanKeys, $allJurusanKeys) === [];
@@ -340,7 +340,7 @@
                             'jurusan_keys' => $handlesAllJurusans ? ['__instansi__'] : $linkedJurusanKeys,
                         ];
                     })->values()->all());
-                    $linkedPicJurusanIds = $pic?->jurusans->map(fn ($jurusan) => 'id:'.$jurusan->id_jurusan)->all() ?? [];
+                    $linkedPicJurusanIds = $pic?->jurusans->map(fn ($jurusan) => 'id:'.$jurusan->id_jurusan_mitra)->all() ?? [];
                     $picHandlesAllJurusans = $allJurusanKeys !== []
                         && array_diff($allJurusanKeys, $linkedPicJurusanIds) === []
                         && array_diff($linkedPicJurusanIds, $allJurusanKeys) === [];
@@ -350,9 +350,11 @@
                     $picJurusanKeys = old('pic_jurusan_keys', $linkedPicJurusanKeys !== [] ? $linkedPicJurusanKeys : ['__instansi__']);
                     $storedJurusanRows = $mitra->jurusans->map(function ($jurusan) {
                         return [
-                            'id' => $jurusan->id_jurusan,
+                            'id' => $jurusan->id_jurusan_mitra,
                             'nama' => $jurusan->nama_jurusan,
                             'no_telepon' => $jurusan->no_telepon,
+                            'email' => $jurusan->email,
+                            'jenis_email' => $jurusan->jenis_email,
                         ];
                     })->all();
                     $submittedJurusanRows = old('jurusans');
@@ -360,7 +362,7 @@
                         ? $submittedJurusanRows
                         : $storedJurusanRows;
                     if ($jurusanRows === []) {
-                        $jurusanRows = [['nama' => '', 'no_telepon' => '']];
+                        $jurusanRows = [['nama' => '', 'no_telepon' => '', 'email' => '', 'jenis_email' => '']];
                     }
                 @endphp
 
@@ -409,21 +411,23 @@
                 </div>
 
                 <div class="col-12" id="jurusan-wrapper" hidden>
-                    <label class="form-label fw-semibold">Jurusan / Program Studi</label>
+                    <label class="form-label fw-semibold" data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</label>
                     <input type="hidden" name="jurusans_present" value="1">
                     <div id="jurusan-rows">
                         @foreach ($jurusanRows as $index => $jurusan)
                             <div class="card border mb-3 jurusan-row p-3" data-jurusan-key="{{ !empty($jurusan['id']) ? 'id:'.$jurusan['id'] : 'index:'.$index }}">
                                 @if (!empty($jurusan['id']))<input type="hidden" name="jurusans[{{ $index }}][id]" value="{{ $jurusan['id'] }}">@endif
                                 <div class="row g-3">
-                                    <div class="col-md-6"><label class="form-label">Nama Jurusan / Program Studi</label><input class="form-control" name="jurusans[{{ $index }}][nama]" value="{{ $jurusan['nama'] ?? '' }}">@error('jurusans.'.$index.'.nama')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
-                                    <div class="col-md-6"><label class="form-label">Nomor Kontak Jurusan / Program Studi</label><input class="form-control" name="jurusans[{{ $index }}][no_telepon]" value="{{ $jurusan['no_telepon'] ?? '' }}" inputmode="numeric" maxlength="13"></div>
-                                    <div class="col-12 text-end"><button type="button" class="btn btn-back remove-jurusan">Hapus Jurusan</button></div>
+                                    <div class="col-md-6"><label class="form-label">Nama <span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span></label><input class="form-control" name="jurusans[{{ $index }}][nama]" value="{{ $jurusan['nama'] ?? '' }}">@error('jurusans.'.$index.'.nama')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
+                                    <div class="col-md-6"><label class="form-label">Nomor Kontak <span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span></label><input class="form-control" name="jurusans[{{ $index }}][no_telepon]" value="{{ $jurusan['no_telepon'] ?? '' }}" inputmode="numeric" maxlength="13"></div>
+                                    <div class="col-md-6 jurusan-email-wrapper" hidden><label class="form-label">Email</label><input type="email" class="form-control" name="jurusans[{{ $index }}][email]" value="{{ $jurusan['email'] ?? '' }}" maxlength="255">@error('jurusans.'.$index.'.email')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
+                                    <div class="col-md-6 jurusan-email-type-wrapper" hidden><label class="form-label">Email ini untuk</label><select class="form-select" name="jurusans[{{ $index }}][jenis_email]"><option value="">Pilih keterangan email...</option><option value="Jurusan" @selected(($jurusan['jenis_email'] ?? '') === 'Jurusan')>Jurusan</option><option value="Program Studi" @selected(($jurusan['jenis_email'] ?? '') === 'Program Studi')>Program Studi</option><option value="Fakultas" @selected(($jurusan['jenis_email'] ?? '') === 'Fakultas')>Fakultas</option></select><div class="form-text">Wajib dipilih jika email diisi.</div>@error('jurusans.'.$index.'.jenis_email')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
+                                    <div class="col-12 text-end"><button type="button" class="btn btn-back remove-jurusan">Hapus <span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span></button></div>
                                 </div>
                             </div>
                         @endforeach
                     </div>
-                    <button type="button" class="btn btn-back" id="add-jurusan">Tambah Jurusan</button>
+                    <button type="button" class="btn btn-back" id="add-jurusan">Tambah <span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span></button>
                 </div>
 
 
@@ -491,8 +495,9 @@
                                     <input type="hidden" name="pic_id" value="{{ $pic->id_pic }}">
                                 @endif
                                 <div class="col-12" id="pic-jurusan-scope-wrapper" hidden>
-                                    <label class="form-label fw-semibold">Jurusan yang ditangani PIC</label>
+                                    <label class="form-label fw-semibold"><span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span> yang ditangani PIC</label>
                                     <div class="pic-jurusan-select border border-warning rounded-3 bg-warning-subtle p-2" id="pic-jurusan-keys" data-input-name="pic_jurusan_keys[]" data-selected-keys="{{ implode(',', $picJurusanKeys) }}"></div>
+                                    <div class="form-text">Pilih satu atau beberapa <span data-jurusan-category-label data-school-label="jurusan" data-university-label="program studi">jurusan</span> yang ditangani PIC. Pilih Seluruh <span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span> jika PIC menangani semuanya.</div>
                                 </div>
 
 
@@ -622,9 +627,9 @@
                                                     <input type="hidden" name="pics[{{ $extraIndex }}][id]" value="{{ $extraPic['id'] }}">
                                                 @endif
                                                 <div class="col-12 pic-entry-scope-wrapper" hidden>
-                                                    <label class="form-label fw-semibold">Jurusan yang ditangani PIC</label>
+                                                    <label class="form-label fw-semibold"><span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span> yang ditangani PIC</label>
                                                     <div class="pic-jurusan-select border border-warning rounded-3 bg-warning-subtle p-2" data-input-name="pics[{{ $extraIndex }}][jurusan_keys][]" data-selected-keys="{{ implode(',', $extraScopeKeys) }}"></div>
-                                                    <div class="form-text">Pilihan menampilkan nama mitra dan jurusan. Centang satu atau beberapa jurusan; beberapa PIC dapat ditambahkan pada jurusan yang sama. Pilih Seluruh Jurusan jika PIC menangani semuanya.</div>
+                                                    <div class="form-text">Pilih satu atau beberapa <span data-jurusan-category-label data-school-label="jurusan" data-university-label="program studi">jurusan</span> yang ditangani PIC. Pilih Seluruh <span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span> jika PIC menangani semuanya.</div>
                                                 </div>
                                                 <div class="col-md-6"><label class="form-label fw-semibold">Nama PIC <span class="text-danger">*</span></label><input class="form-control" name="pics[{{ $extraIndex }}][nama_pic]" value="{{ $extraPic['nama_pic'] ?? '' }}"></div>
                                                 <div class="col-md-6"><label class="form-label fw-semibold">Jabatan <span class="text-danger">*</span></label><input class="form-control" name="pics[{{ $extraIndex }}][jabatan]" value="{{ $extraPic['jabatan'] ?? '' }}"></div>
@@ -683,9 +688,9 @@
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-12 pic-entry-scope-wrapper" hidden>
-                    <label class="form-label fw-semibold">Jurusan yang ditangani PIC</label>
+                    <label class="form-label fw-semibold"><span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span> yang ditangani PIC</label>
                     <div class="pic-jurusan-select border border-warning rounded-3 bg-warning-subtle p-2" data-input-name="pics[__INDEX__][jurusan_keys][]"></div>
-                    <div class="form-text">Pilihan menampilkan nama mitra dan jurusan. Centang satu atau beberapa jurusan; beberapa PIC dapat ditambahkan pada jurusan yang sama. Pilih Seluruh Jurusan jika PIC menangani semuanya.</div>
+                    <div class="form-text">Pilih satu atau beberapa <span data-jurusan-category-label data-school-label="jurusan" data-university-label="program studi">jurusan</span> yang ditangani PIC. Pilih Seluruh <span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span> jika PIC menangani semuanya.</div>
                 </div>
                 <div class="col-md-6"><label class="form-label fw-semibold">Nama PIC <span class="text-danger">*</span></label><input class="form-control" name="pics[__INDEX__][nama_pic]"></div>
                 <div class="col-md-6"><label class="form-label fw-semibold">Jabatan <span class="text-danger">*</span></label><input class="form-control" name="pics[__INDEX__][jabatan]"></div>
@@ -775,6 +780,7 @@ document.addEventListener(
         function refreshPicJurusanOptions() {
             const institutionName = document.querySelector('[name="nama_mitra"]').value.trim() || 'Mitra';
             const isEducation = ['Sekolah', 'Perguruan Tinggi'].includes(kategoriMitra.value);
+            const departmentLabel = kategoriMitra.value === 'Perguruan Tinggi' ? 'Program Studi' : 'Jurusan';
             document.querySelectorAll('.pic-jurusan-select').forEach(function (options) {
                 const selectedKeys = Array.from(options.querySelectorAll('input:checked')).map(function (input) { return input.value; });
                 if (selectedKeys.length === 0 && options.dataset.selectedKeys) {
@@ -803,7 +809,7 @@ document.addEventListener(
                     options.appendChild(wrapper);
                 };
 
-                addOption('__instansi__', institutionName + ' - Seluruh Jurusan');
+                addOption('__instansi__', institutionName + ' - Seluruh ' + departmentLabel);
 
                 jurusanRows.querySelectorAll('.jurusan-row').forEach(function (row) {
                     const name = row.querySelector('[name$="[nama]"]');
@@ -840,10 +846,24 @@ document.addEventListener(
 
         function updateJurusanForm() {
             const isEducation = ['Sekolah', 'Perguruan Tinggi'].includes(kategoriMitra.value);
+            const isHigherEducation = kategoriMitra.value === 'Perguruan Tinggi';
+            document.querySelectorAll('[data-jurusan-category-label]').forEach(function (label) {
+                label.textContent = isHigherEducation
+                    ? label.dataset.universityLabel
+                    : label.dataset.schoolLabel;
+            });
             jurusanWrapper.hidden = !isEducation;
             jurusanWrapper.querySelectorAll('input, select, button').forEach(function (field) {
-                field.disabled = !isEducation;
+                field.disabled = !isEducation || (
+                    (field.name.endsWith('[email]') || field.name.endsWith('[jenis_email]'))
+                    && !isHigherEducation
+                );
             });
+            jurusanRows.querySelectorAll('.jurusan-row').forEach(function (row) {
+                row.querySelector('.jurusan-email-wrapper').hidden = !isHigherEducation;
+                row.querySelector('.jurusan-email-type-wrapper').hidden = !isHigherEducation;
+            });
+            updateJurusanEmailRequirements();
             document.querySelectorAll('.pic-jurusan-select input[type="checkbox"]').forEach(function (input) { input.disabled = !isEducation; });
             picJurusanScopeWrapper.hidden = !isEducation;
             refreshPicJurusanOptions();
@@ -860,7 +880,7 @@ document.addEventListener(
                 field.remove();
             });
             jurusanRows.appendChild(template);
-            refreshPicJurusanOptions();
+            updateJurusanForm();
         });
         document.getElementById('add-pic').addEventListener('click', function () {
             const index = nextPicIndex++;
@@ -895,12 +915,26 @@ document.addEventListener(
                     row.dataset.jurusanKey = 'index:' + nextJurusanIndex++;
                 }
                 refreshPicJurusanOptions();
+                updateJurusanEmailRequirements();
             }
         });
+        function updateJurusanEmailRequirements() {
+            const isHigherEducation = kategoriMitra.value === 'Perguruan Tinggi';
+            jurusanRows.querySelectorAll('.jurusan-row').forEach(function (row) {
+                const email = row.querySelector('[name$="[email]"]');
+                const emailType = row.querySelector('[name$="[jenis_email]"]');
+                emailType.required = isHigherEducation && email.value.trim() !== '';
+            });
+        }
+
         jurusanRows.addEventListener('input', function () {
             refreshPicJurusanOptions();
+            updateJurusanEmailRequirements();
         });
-        jurusanRows.addEventListener('change', refreshPicJurusanOptions);
+        jurusanRows.addEventListener('change', function () {
+            refreshPicJurusanOptions();
+            updateJurusanEmailRequirements();
+        });
 
         const requiredMarkers =
             document.querySelectorAll(
@@ -1142,7 +1176,7 @@ document.addEventListener(
                         }
 
                         renderSuggestions(records);
-                        setMessage('');
+                        setMessage(records.length === 0 ? 'Belum ada nama mitra yang cocok.' : '');
                     } catch (error) {
                         if (error.name === 'AbortError') {
                             return;

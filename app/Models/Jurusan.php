@@ -10,9 +10,9 @@ class Jurusan extends Model
 {
     protected $table = 'jurusan_mitra';
 
-    protected $primaryKey = 'id_jurusan';
+    protected $primaryKey = 'id_jurusan_mitra';
 
-    protected $fillable = ['id_mitra', 'nama_jurusan', 'no_telepon'];
+    protected $fillable = ['id_mitra', 'nama_jurusan', 'no_telepon', 'email', 'jenis_email'];
 
     public function mitra(): BelongsTo
     {
@@ -21,7 +21,8 @@ class Jurusan extends Model
 
     public function pics(): BelongsToMany
     {
-        return $this->belongsToMany(PicMitra::class, 'jurusan_pic', 'id_jurusan', 'id_pic')
+        return $this->belongsToMany(PicMitra::class, 'jurusan_pic', 'id_jurusan_mitra', 'id_pic')
+            ->withPivot('id_jurusan_pic')
             ->withTimestamps();
     }
 }

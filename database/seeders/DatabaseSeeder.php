@@ -22,7 +22,7 @@ class DatabaseSeeder extends Seeder
 
         User::updateOrCreate(
             [
-                'email' => 'admin@lsp.local'
+                'email' => 'admin@lsptib.co.id'
             ],
             [
                 'id_role' => $adminRole->id_role,
@@ -36,7 +36,7 @@ class DatabaseSeeder extends Seeder
 
         User::updateOrCreate(
             [
-                'email' => 'pimpinan@lsp.local'
+                'email' => 'pimpinan@lsptib.co.id'
             ],
             [
                 'id_role' => $pimpinanRole->id_role,

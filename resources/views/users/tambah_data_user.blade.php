@@ -44,6 +44,7 @@
         <form
             action="{{ route('users.store') }}"
             method="POST"
+            autocomplete="off"
         >
 
             @csrf
@@ -96,6 +97,7 @@
                         name="email"
                         class="form-control"
                         value="{{ old('email') }}"
+                        autocomplete="off"
                         required
                     >
 
@@ -192,6 +194,7 @@
                         name="password"
                         class="form-control"
                         placeholder="Minimal 8 karakter"
+                        autocomplete="new-password"
                         required
                     >
 

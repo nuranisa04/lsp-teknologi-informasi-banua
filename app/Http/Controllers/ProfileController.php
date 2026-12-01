@@ -22,8 +22,6 @@ class ProfileController extends Controller
 
     public function update(Request $request)
     {
-        $this->adminOnly($request);
-
         $user = $this->profileUser($request);
 
         $data = $request->validate([
@@ -85,8 +83,6 @@ class ProfileController extends Controller
 
     public function updatePassword(Request $request)
     {
-        $this->adminOnly($request);
-
         $user = $this->profileUser($request);
 
         $data = $request->validate([
@@ -124,11 +120,4 @@ class ProfileController extends Controller
         return $user;
     }
 
-    private function adminOnly(Request $request): void
-    {
-        abort_unless(
-            $request->user()?->isAdmin() ?? false,
-            403
-        );
-    }
 }

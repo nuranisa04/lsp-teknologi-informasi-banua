@@ -7,6 +7,7 @@ use App\Models\PicMitra;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PicMitraController extends Controller
 {
@@ -28,7 +29,7 @@ class PicMitraController extends Controller
     {
         $query = PicMitra::with([
             'mitra',
-            'jurusans:id_jurusan,nama_jurusan',
+            'jurusans:id_jurusan_mitra,nama_jurusan',
         ]);
 
         if ($request->filled('search')) {
@@ -110,18 +111,15 @@ class PicMitraController extends Controller
     {
         $this->adminOnly();
 
-        $data = $this->validateData(
-            $request
-        );
+        $data = $this->validateData($request);
 
         DB::transaction(function () use ($data): void {
-            $mitra = Mitra::query()
-                ->whereKey($data['id_mitra'])
+            $mitra = Mitra::with('jurusans')
+                ->whereKey($data['mitra_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $pic = PicMitra::create([
-                'id_mitra' => $data['id_mitra'],
+            $pic = $mitra->pics()->create([
                 'nama_pic' => $data['nama_pic'],
                 'jabatan' => $data['jabatan'],
                 'email' => $data['email'] ?? null,
@@ -129,11 +127,7 @@ class PicMitraController extends Controller
                 'status' => $data['status'],
             ]);
 
-            $jurusanIds = ($data['id_jurusan'] ?? null) === 'all'
-                ? $mitra->jurusans()->pluck('id_jurusan')->all()
-                : (filled($data['id_jurusan'] ?? null) ? [(int) $data['id_jurusan']] : []);
-
-            $pic->jurusans()->sync($jurusanIds);
+            $pic->jurusans()->sync($data['jurusan_assignments']);
         });
 
         return redirect()
@@ -160,12 +154,29 @@ class PicMitraController extends Controller
             ->orderBy('nama_mitra')
             ->get();
         $pic->load('jurusans');
+        $mitraJurusanIds = $mitra
+            ->firstWhere('id_mitra', $pic->id_mitra)
+            ?->jurusans
+            ->pluck('id_jurusan_mitra')
+            ->map(static fn ($id): string => (string) $id)
+            ->all() ?? [];
+        $linkedJurusanIds = $pic->jurusans
+            ->pluck('id_jurusan_mitra')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+        $handlesAllJurusans = $mitraJurusanIds !== []
+            && array_diff($mitraJurusanIds, $linkedJurusanIds) === []
+            && array_diff($linkedJurusanIds, $mitraJurusanIds) === [];
+        $selectedJurusanIds = $handlesAllJurusans
+            ? ['all']
+            : $linkedJurusanIds;
 
         return view(
             'pic.edit_data_pic',
             compact(
                 'pic',
-                'mitra'
+                'mitra',
+                'selectedJurusanIds'
             )
         );
     }
@@ -187,31 +198,14 @@ class PicMitraController extends Controller
             $request
         );
 
-        $previousMitraId = $pic->id_mitra;
-        $mitraChanged = (int) $previousMitraId !== (int) $data['id_mitra'];
-
-        DB::transaction(function () use (
-            $data,
-            $pic,
-            $previousMitraId,
-            $mitraChanged
-        ): void {
-            $mitras = Mitra::query()
-                ->whereKey([$previousMitraId, $data['id_mitra']])
-                ->orderBy('id_mitra')
+        DB::transaction(function () use ($data, $pic): void {
+            $mitra = Mitra::with('jurusans')
+                ->whereKey($data['mitra_id'])
                 ->lockForUpdate()
-                ->get()
-                ->keyBy('id_mitra');
-
-            $previousMitra = $mitras->get($previousMitraId);
-            $nextMitra = $mitras->get($data['id_mitra']);
-
-            if (! $previousMitra || ! $nextMitra) {
-                abort(404);
-            }
+                ->firstOrFail();
 
             $pic->update([
-                'id_mitra' => $data['id_mitra'],
+                'id_mitra' => $mitra->id_mitra,
                 'nama_pic' => $data['nama_pic'],
                 'jabatan' => $data['jabatan'],
                 'email' => $data['email'] ?? null,
@@ -219,14 +213,7 @@ class PicMitraController extends Controller
                 'status' => $data['status'],
             ]);
 
-            if ($mitraChanged || ($data['jurusan_changed'] ?? false)) {
-                $jurusanIds = ($data['id_jurusan'] ?? null) === 'all'
-                    ? $nextMitra->jurusans()->pluck('id_jurusan')->all()
-                    : (filled($data['id_jurusan'] ?? null) ? [(int) $data['id_jurusan']] : []);
-
-                $pic->jurusans()->sync($jurusanIds);
-            }
-
+            $pic->jurusans()->sync($data['jurusan_assignments']);
         });
 
         return redirect()
@@ -297,85 +284,84 @@ class PicMitraController extends Controller
         Request $request
     ): array {
 
-        $jurusanScopes = DB::table('jurusan_mitra')
-            ->where('id_mitra', $request->input('id_mitra'))
-            ->pluck('id_jurusan')
-            ->map(static fn ($id): string => (string) $id)
-            ->all();
-
-        if ($jurusanScopes !== []) {
-            array_unshift($jurusanScopes, 'all');
-        }
-
         $data = $request->validate([
-
-            'id_mitra' => [
-
-                'required',
-
-                'exists:data_mitra,id_mitra',
-
-            ],
-
-            'id_jurusan' => [
-                'nullable',
-                Rule::in($jurusanScopes),
-            ],
-
-            'jurusan_changed' => ['sometimes', 'boolean'],
-
+            'mitra_id' => ['required', 'integer', 'exists:data_mitra,id_mitra'],
+            'jurusans' => ['nullable', 'array'],
+            'jurusans.*' => ['required', 'string'],
             'nama_pic' => [
-
                 'required',
-
                 'string',
-
                 'max:255',
-
             ],
-
             'jabatan' => [
-
                 'required',
-
                 'string',
-
                 'max:255',
-
             ],
-
             'email' => [
                 'nullable',
                 'email',
                 'max:255',
             ],
-
             'no_whatsapp' => [
                 'required',
                 'regex:/\A[0-9]{1,13}\z/',
-
             ],
-
             'status' => [
-
                 'required',
-
-                Rule::in([
-
-                    'Aktif',
-
-                    'Tidak Aktif',
-
-                ]),
-
+                Rule::in(['Aktif', 'Tidak Aktif']),
             ],
-
         ], [
+            'mitra_id.required' => 'Pilih Mitra.',
+            'mitra_id.exists' => 'Mitra yang dipilih tidak ditemukan.',
+            'nama_pic.required' => 'Nama PIC wajib diisi.',
+            'jabatan.required' => 'Jabatan wajib diisi.',
             'email.email' => 'Format email PIC tidak valid.',
             'email.max' => 'Email PIC maksimal 255 karakter.',
             'no_whatsapp.required' => 'Nomor WhatsApp wajib diisi.',
             'no_whatsapp.regex' => 'Nomor WhatsApp hanya boleh berisi angka dan maksimal 13 digit.',
         ]);
+
+        $mitra = Mitra::with('jurusans')
+            ->whereKey($data['mitra_id'])
+            ->firstOrFail();
+        $selectedScopes = array_map(
+            'strval',
+            $data['jurusans'] ?? []
+        );
+        $availableJurusanIds = $mitra->jurusans
+            ->pluck('id_jurusan_mitra')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        if (count($selectedScopes) !== count(array_unique($selectedScopes))) {
+            throw ValidationException::withMessages([
+                'jurusans' => 'Jurusan yang sama tidak boleh dipilih lebih dari sekali.',
+            ]);
+        }
+
+        if (in_array('all', $selectedScopes, true)) {
+            if (count($selectedScopes) !== 1) {
+                throw ValidationException::withMessages([
+                    'jurusans' => 'Seluruh jurusan tidak dapat dipilih bersama jurusan tertentu.',
+                ]);
+            }
+
+            $data['jurusan_assignments'] = $mitra->jurusans
+                ->pluck('id_jurusan_mitra')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            return $data;
+        }
+
+        if (array_diff($selectedScopes, $availableJurusanIds) !== []) {
+            throw ValidationException::withMessages([
+                'jurusans' => 'Jurusan yang dipilih tidak sesuai dengan Mitra.',
+            ]);
+        }
+
+        $data['jurusan_assignments'] = array_map('intval', $selectedScopes);
 
         return $data;
     }

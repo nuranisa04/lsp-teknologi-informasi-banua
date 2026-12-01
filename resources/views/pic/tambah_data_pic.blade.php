@@ -52,67 +52,98 @@
 
                 {{-- MITRA --}}
 
+                @php
+                    $selectedMitraId = (string) old('mitra_id', request('id_mitra', ''));
+                    $oldJurusanIds = old('jurusans', []);
+                    $selectedJurusanIds = array_map(
+                        'strval',
+                        is_array($oldJurusanIds) ? $oldJurusanIds : []
+                    );
+                @endphp
+
                 <div class="col-12">
-
-                    <label class="form-label fw-semibold">
-
+                    <label class="form-label fw-semibold" for="pic-mitra-dropdown">
                         Mitra
-
-                        <span class="text-danger">
-                            *
-                        </span>
-
+                        <span class="text-danger">*</span>
                     </label>
-
-
-                    <select
-                        id="pic-mitra-select"
-                        name="id_mitra"
-                        class="form-select"
-                        required
-                    >
-
-                        <option value="">
-                            -- Pilih Mitra --
-                        </option>
-
-
-                        @foreach(
-                            $mitra as $item
-                        )
-
-                            @if(in_array($item->bidang_usaha, ['Sekolah', 'Perguruan Tinggi'], true) && $item->jurusans->isNotEmpty())
-                                <option
-                                    value="{{ $item->id_mitra }}"
-                                    data-id-jurusan="all"
-                                    @selected(old('id_mitra', request('id_mitra')) == $item->id_mitra && old('id_jurusan', request('id_mitra') ? 'all' : '') === 'all')
-                                >{{ $item->nama_mitra }} - Seluruh Jurusan</option>
-                                @foreach($item->jurusans as $jurusan)
-                                    <option
+                    <div class="pic-mitra-dropdown position-relative">
+                        <input
+                            class="form-select text-start"
+                            type="text"
+                            id="pic-mitra-dropdown"
+                            role="combobox"
+                            aria-controls="pic-mitra-options"
+                            aria-expanded="false"
+                            placeholder="-- Pilih Mitra --"
+                            autocomplete="off"
+                        >
+                        <div id="pic-mitra-options" class="dropdown-menu w-100 p-3" style="max-height: 360px; overflow-y: auto;">
+                        @foreach($mitra as $item)
+                            @php
+                                $mitraId = (string) $item->id_mitra;
+                                $jurusanPanelId = 'jurusan-panel-' . $item->id_mitra;
+                                $isSelected = $selectedMitraId === $mitraId;
+                                $selectedScopes = $selectedJurusanIds;
+                            @endphp
+                            <div class="py-2 pic-mitra-option">
+                                <div class="form-check">
+                                    <input
+                                        class="form-check-input pic-mitra-radio"
+                                        type="radio"
+                                        name="mitra_id"
                                         value="{{ $item->id_mitra }}"
-                                        data-id-jurusan="{{ $jurusan->id_jurusan }}"
-                                        @selected(old('id_mitra', request('id_mitra')) == $item->id_mitra && old('id_jurusan') == (string) $jurusan->id_jurusan)
-                                    >{{ $item->nama_mitra }} - {{ $jurusan->nama_jurusan }}</option>
-                                @endforeach
-                            @else
-                                <option
-                                    value="{{ $item->id_mitra }}"
-                                    data-id-jurusan=""
-                                    @selected(old('id_mitra', request('id_mitra')) == $item->id_mitra)
-                                >{{ $item->nama_mitra }}</option>
-                            @endif
+                                        id="mitra-{{ $item->id_mitra }}"
+                                        data-panel="{{ $jurusanPanelId }}"
+                                        data-name="{{ $item->nama_mitra }}"
+                                        @checked($isSelected)
+                                    >
+                                    <label class="form-check-label fw-semibold" for="mitra-{{ $item->id_mitra }}">
+                                        {{ $item->nama_mitra }}
+                                    </label>
+                                </div>
 
+                                @if($item->jurusans->isNotEmpty())
+                                    <div id="{{ $jurusanPanelId }}" class="ms-4 mt-2" @unless($isSelected) hidden @endunless>
+                                        <div class="form-check">
+                                            <input
+                                                class="form-check-input pic-jurusan-checkbox"
+                                                type="checkbox"
+                                                name="jurusans[]"
+                                                value="all"
+                                                id="jurusan-all-{{ $item->id_mitra }}"
+                                                data-all="true"
+                                                @checked(in_array('all', $selectedScopes, true))
+                                                @disabled(!$isSelected)
+                                            >
+                                            <label class="form-check-label" for="jurusan-all-{{ $item->id_mitra }}">Seluruh Jurusan</label>
+                                        </div>
+                                        @foreach($item->jurusans as $jurusan)
+                                            <div class="form-check">
+                                                <input
+                                                    class="form-check-input pic-jurusan-checkbox"
+                                                    type="checkbox"
+                                                    name="jurusans[]"
+                                                    value="{{ $jurusan->id_jurusan_mitra }}"
+                                                    id="jurusan-{{ $item->id_mitra }}-{{ $jurusan->id_jurusan_mitra }}"
+                                                    @checked(in_array((string) $jurusan->id_jurusan_mitra, $selectedScopes, true))
+                                                    @disabled(!$isSelected)
+                                                >
+                                                <label class="form-check-label" for="jurusan-{{ $item->id_mitra }}-{{ $jurusan->id_jurusan_mitra }}">{{ $jurusan->nama_jurusan }}</label>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
                         @endforeach
-
-                    </select>
-
-                    <input type="hidden" name="id_jurusan" id="pic-jurusan-id" value="{{ old('id_jurusan') }}">
-                    <input type="hidden" name="jurusan_changed" id="pic-jurusan-changed" value="0">
-                    <div class="form-text">Pilih seluruh jurusan atau salah satu prodi untuk PIC ini.</div>
-                    @error('id_jurusan')
+                        </div>
+                    </div>
+                    <div class="form-text">Pilih satu Mitra, lalu pilih jurusan/prodi yang ditangani PIC.</div>
+                    @error('mitra_id')
                         <div class="text-danger small mt-1">{{ $message }}</div>
                     @enderror
-
+                    @error('jurusans')
+                        <div class="text-danger small mt-1">{{ $message }}</div>
+                    @enderror
                 </div>
 
 
@@ -302,17 +333,122 @@
 </div>
 
 <script>
-    const picMitraSelect = document.getElementById('pic-mitra-select');
-    const picJurusanInput = document.getElementById('pic-jurusan-id');
-    const picJurusanChanged = document.getElementById('pic-jurusan-changed');
+    const picMitraDropdown = document.querySelector('.pic-mitra-dropdown');
+    const picMitraSearch = document.getElementById('pic-mitra-dropdown');
+    const picMitraOptions = document.getElementById('pic-mitra-options');
+    const picMitraRadios = document.querySelectorAll('.pic-mitra-radio');
 
-    function updatePicJurusanSelection() {
-        picJurusanInput.value = picMitraSelect.selectedOptions[0]?.dataset.idJurusan ?? '';
-        picJurusanChanged.value = '1';
+    function getPicMitraSelectionLabel() {
+        const selectedMitra = [...picMitraRadios].find((radio) => radio.checked);
+
+        if (!selectedMitra) {
+            return '';
+        }
+
+        const panel = document.getElementById(selectedMitra.dataset.panel);
+        const selectedJurusan = panel
+            ? [...panel.querySelectorAll('.pic-jurusan-checkbox:checked')]
+                .map((checkbox) => checkbox.closest('.form-check').querySelector('label').textContent.trim())
+            : [];
+        const jurusanLabel = selectedJurusan.length > 0 ? ` - ${selectedJurusan.join(', ')}` : '';
+
+        return `${selectedMitra.dataset.name}${jurusanLabel}`;
     }
 
-    picMitraSelect.addEventListener('change', updatePicJurusanSelection);
-    picJurusanInput.value = picMitraSelect.selectedOptions[0]?.dataset.idJurusan ?? '';
+    function updatePicMitraSelectionLabel() {
+        const selectedLabel = getPicMitraSelectionLabel();
+        picMitraSearch.placeholder = selectedLabel || '-- Pilih Mitra --';
+
+        if (!picMitraOptions.classList.contains('show')) {
+            picMitraSearch.value = selectedLabel;
+        }
+    }
+
+    function filterPicMitraOptions(searchTerm) {
+        const normalizedSearchTerm = searchTerm.trim().toLocaleLowerCase();
+
+        document.querySelectorAll('.pic-mitra-option').forEach((option) => {
+            option.hidden = !option.textContent.toLocaleLowerCase().includes(normalizedSearchTerm);
+        });
+    }
+
+    function showPicMitraOptions() {
+        picMitraOptions.classList.add('show');
+        picMitraSearch.setAttribute('aria-expanded', 'true');
+    }
+
+    function hidePicMitraOptions() {
+        picMitraOptions.classList.remove('show');
+        picMitraSearch.setAttribute('aria-expanded', 'false');
+        picMitraSearch.value = getPicMitraSelectionLabel();
+        filterPicMitraOptions('');
+    }
+
+    picMitraSearch.addEventListener('focus', () => {
+        if (!picMitraOptions.classList.contains('show')) {
+            picMitraSearch.value = '';
+        }
+
+        showPicMitraOptions();
+        filterPicMitraOptions(picMitraSearch.value);
+    });
+    picMitraSearch.addEventListener('click', showPicMitraOptions);
+    picMitraSearch.addEventListener('input', () => {
+        showPicMitraOptions();
+        filterPicMitraOptions(picMitraSearch.value);
+    });
+    picMitraSearch.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            hidePicMitraOptions();
+            picMitraSearch.blur();
+        }
+    });
+    document.addEventListener('click', (event) => {
+        if (!picMitraDropdown.contains(event.target)) {
+            hidePicMitraOptions();
+        }
+    });
+
+    function updateJurusanPanels() {
+        picMitraRadios.forEach((mitraRadio) => {
+            const panel = document.getElementById(mitraRadio.dataset.panel);
+
+            if (!panel) {
+                return;
+            }
+
+            panel.hidden = !mitraRadio.checked;
+            panel.querySelectorAll('.pic-jurusan-checkbox').forEach((checkbox) => {
+                checkbox.disabled = !mitraRadio.checked;
+            });
+        });
+    }
+
+    picMitraRadios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+            updateJurusanPanels();
+            updatePicMitraSelectionLabel();
+        });
+    });
+
+    document.querySelectorAll('.pic-jurusan-checkbox').forEach((checkbox) => {
+        checkbox.addEventListener('change', () => {
+            const group = checkbox.closest('[id^="jurusan-panel-"]');
+            const allCheckbox = group?.querySelector('[data-all="true"]');
+
+            if (checkbox.dataset.all === 'true' && checkbox.checked) {
+                group.querySelectorAll('.pic-jurusan-checkbox:not([data-all="true"])')
+                    .forEach((item) => item.checked = false);
+            } else if (checkbox.checked && allCheckbox) {
+                allCheckbox.checked = false;
+            }
+
+            updatePicMitraSelectionLabel();
+        });
+    });
+
+    updateJurusanPanels();
+    updatePicMitraSelectionLabel();
 </script>
 
 @endsection
