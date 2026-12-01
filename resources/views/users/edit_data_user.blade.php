@@ -46,6 +46,7 @@
                 $user
             ) }}"
             method="POST"
+            autocomplete="off"
         >
 
             @csrf
@@ -204,6 +205,10 @@
                         name="password"
                         class="form-control"
                         placeholder="Minimal 8 karakter"
+                        value=""
+                        autocomplete="new-password"
+                        readonly
+                        onfocus="this.removeAttribute('readonly')"
                     >
 
                     <div class="form-text">
