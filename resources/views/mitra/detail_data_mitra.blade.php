@@ -34,7 +34,12 @@
                 </div>
 
                 <div class="d-flex flex-wrap gap-2">
-                    @if ($mitra->status === 'Aktif')
+                    @if (
+                        in_array($mitra->bidang_usaha, ['Sekolah', 'Perguruan Tinggi'], true)
+                        && $mitra->jurusans->isNotEmpty()
+                    )
+                        <span class="badge bg-light text-dark border">Status tiap prodi/jurusan tercantum di bawah</span>
+                    @elseif ($mitra->status === 'Aktif')
                         <span class="badge bg-success">Aktif</span>
                     @elseif ($mitra->status === 'Tidak Aktif')
                         <span class="badge bg-secondary">Tidak Aktif</span>
@@ -90,9 +95,7 @@
 
     @if ($mitra->jurusans->isNotEmpty())
         @php
-            $jurusanLabel = $mitra->bidang_usaha === 'Perguruan Tinggi'
-                ? 'Program Studi'
-                : 'Jurusan';
+            $jurusanLabel = $mitra->academicUnitLabel();
         @endphp
         <section class="card mb-4" aria-labelledby="jurusan-information-title">
             <div class="card-body p-4">
@@ -102,6 +105,7 @@
                         <thead>
                             <tr>
                                 <th>{{ $jurusanLabel }}</th>
+                                <th>Status Kerja Sama</th>
                                 <th>Nomor Kontak {{ $jurusanLabel }}</th>
                                 @if ($mitra->bidang_usaha === 'Perguruan Tinggi')
                                     <th>Email</th>
@@ -116,6 +120,11 @@
                                 @forelse ($jurusan->pics as $pic)
                                     <tr>
                                         <td>{{ $jurusan->nama_jurusan }}</td>
+                                        <td>
+                                            <span class="badge {{ $jurusan->status === 'Aktif' ? 'bg-success' : ($jurusan->status === 'Tidak Aktif' ? 'bg-secondary' : 'bg-warning text-dark') }}">
+                                                {{ $jurusan->status }}
+                                            </span>
+                                        </td>
                                         <td>{{ $jurusan->no_telepon ?: '-' }}</td>
                                         @if ($mitra->bidang_usaha === 'Perguruan Tinggi')
                                             <td>{{ $jurusan->email ?: '-' }}</td>
@@ -127,6 +136,11 @@
                                 @empty
                                     <tr>
                                         <td>{{ $jurusan->nama_jurusan }}</td>
+                                        <td>
+                                            <span class="badge {{ $jurusan->status === 'Aktif' ? 'bg-success' : ($jurusan->status === 'Tidak Aktif' ? 'bg-secondary' : 'bg-warning text-dark') }}">
+                                                {{ $jurusan->status }}
+                                            </span>
+                                        </td>
                                         <td>{{ $jurusan->no_telepon ?: '-' }}</td>
                                         @if ($mitra->bidang_usaha === 'Perguruan Tinggi')
                                             <td>{{ $jurusan->email ?: '-' }}</td>
@@ -144,9 +158,7 @@
         </section>
     @elseif (in_array($mitra->bidang_usaha, ['Sekolah', 'Perguruan Tinggi'], true))
         @php
-            $jurusanLabel = $mitra->bidang_usaha === 'Perguruan Tinggi'
-                ? 'Program Studi'
-                : 'Jurusan';
+            $jurusanLabel = $mitra->academicUnitLabel();
         @endphp
         <section class="card mb-4" aria-labelledby="jurusan-information-title">
             <div class="card-body p-4">

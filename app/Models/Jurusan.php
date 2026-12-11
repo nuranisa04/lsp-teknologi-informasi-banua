@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Jurusan extends Model
 {
@@ -12,7 +13,7 @@ class Jurusan extends Model
 
     protected $primaryKey = 'id_jurusan_mitra';
 
-    protected $fillable = ['id_mitra', 'nama_jurusan', 'no_telepon', 'email', 'jenis_email'];
+    protected $fillable = ['id_mitra', 'nama_jurusan', 'no_telepon', 'email', 'jenis_email', 'status'];
 
     public function mitra(): BelongsTo
     {
@@ -24,5 +25,10 @@ class Jurusan extends Model
         return $this->belongsToMany(PicMitra::class, 'jurusan_pic', 'id_jurusan_mitra', 'id_pic')
             ->withPivot('id_jurusan_pic')
             ->withTimestamps();
+    }
+
+    public function applications(): HasMany
+    {
+        return $this->hasMany(PartnershipApplication::class, 'id_jurusan_mitra', 'id_jurusan_mitra');
     }
 }

@@ -59,4 +59,13 @@ class Mitra extends Model
             'id_user'
         );
     }
+
+    public function academicUnitLabel(): string
+    {
+        return match ($this->bidang_usaha) {
+            'Perguruan Tinggi' => 'Program Studi',
+            'Sekolah' => 'Jurusan',
+            default => 'Unit Mitra',
+        };
+    }
 }

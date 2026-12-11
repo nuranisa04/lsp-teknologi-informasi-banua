@@ -40,7 +40,7 @@ class MitraController extends Controller
     {
         $filters = $this->validatedFilters($request);
         $query = $this->filteredMitraQuery($filters);
-        $query->with('jurusans:id_jurusan_mitra,id_mitra,nama_jurusan');
+        $query->with('jurusans:id_jurusan_mitra,id_mitra,nama_jurusan,status');
 
         if ($request->user()->isPimpinan()) {
             $query->with('user:id_user,nama');
@@ -73,7 +73,7 @@ class MitraController extends Controller
         )
             ->with([
                 'jurusans' => static fn (HasMany $query) => $query
-                    ->select('id_jurusan_mitra', 'id_mitra', 'nama_jurusan')
+                    ->select('id_jurusan_mitra', 'id_mitra', 'nama_jurusan', 'status')
                     ->orderBy('nama_jurusan'),
                 'pics' => static fn (HasMany $query) => $query
                     ->select('id_pic', 'id_mitra', 'nama_pic', 'jabatan', 'email', 'no_whatsapp', 'status')
@@ -96,8 +96,8 @@ class MitraController extends Controller
                 fputcsv($output, [
                     'Nama Mitra',
                     'Kategori Mitra',
-                    'Jurusan / Program Studi',
-                    'Nomor Kontak Jurusan',
+                    'Unit Mitra',
+                    'Nomor Kontak Unit Mitra',
                     'Nama PIC',
                     'Nomor WhatsApp PIC',
                     'Email PIC',
@@ -106,7 +106,7 @@ class MitraController extends Controller
                     'Email',
                     'Nomor Kontak',
                     'Sumber Data',
-                    'Status Mitra',
+                    'Status Mitra / Unit Mitra',
                     'Diinput Oleh',
                 ], ';', '"', '');
 
@@ -219,7 +219,7 @@ class MitraController extends Controller
             $this->spreadsheetSafeValue($mitra->email ?? ''),
             $this->spreadsheetSafeValue($mitra->no_telepon ?? ''),
             $this->spreadsheetSafeValue($mitra->sumber_data ?? ''),
-            $this->spreadsheetSafeValue($mitra->status),
+            $this->spreadsheetSafeValue($jurusan?->status ?? $mitra->status),
             $this->spreadsheetSafeValue($mitra->user?->nama ?? 'Tidak tercatat'),
         ], ';', '"', '');
     }
@@ -254,7 +254,7 @@ class MitraController extends Controller
 
         $matches = Mitra::query()
             ->with([
-                'jurusans:id_jurusan_mitra,id_mitra,nama_jurusan,no_telepon,email,jenis_email',
+                'jurusans:id_jurusan_mitra,id_mitra,nama_jurusan,no_telepon,email,jenis_email,status',
                 'pics:id_pic,id_mitra,nama_pic,jabatan,email,no_whatsapp,status',
                 'pics.jurusans:id_jurusan_mitra',
             ])
@@ -295,6 +295,7 @@ class MitraController extends Controller
                             'phone' => $jurusan->no_telepon,
                             'email' => $jurusan->email,
                             'jenis_email' => $jurusan->jenis_email,
+                            'status' => $jurusan->status,
                         ])
                         ->all(),
                     'pics' => $mitra->pics
@@ -387,6 +388,7 @@ class MitraController extends Controller
                 ]);
 
                 $data['resolved_pic_jurusan_ids'] = $this->syncJurusans($existingMitra, $data, true);
+                $this->syncMitraStatus($existingMitra, $data);
                 $this->syncPics($existingMitra, $data, true);
             });
 
@@ -424,6 +426,7 @@ class MitraController extends Controller
                 ]);
 
             $data['resolved_pic_jurusan_ids'] = $this->syncJurusans($mitra, $data);
+            $this->syncMitraStatus($mitra, $data);
             $this->syncPics($mitra, $data);
 
         });
@@ -500,6 +503,7 @@ class MitraController extends Controller
             ]);
 
             $data['resolved_pic_jurusan_ids'] = $this->syncJurusans($mitra, $data);
+            $this->syncMitraStatus($mitra, $data);
             $this->syncPics($mitra, $data);
 
         });
@@ -686,6 +690,7 @@ class MitraController extends Controller
             'jurusans.*.email' => $request->input('kategori_mitra') === 'Perguruan Tinggi'
                 ? ['nullable', 'email', 'max:255']
                 : ['nullable'],
+            'jurusans.*.status' => ['nullable', Rule::in(self::STATUS_MITRA)],
             'jurusans.*.jenis_email' => $request->input('kategori_mitra') === 'Perguruan Tinggi'
                 ? ['nullable', 'required_with:jurusans.*.email', Rule::in(['Jurusan', 'Program Studi', 'Fakultas'])]
                 : ['nullable'],
@@ -879,6 +884,7 @@ class MitraController extends Controller
             $attributes = [
                 'nama_jurusan' => $row['nama'],
                 'no_telepon' => $jurusanNumber,
+                'status' => $row['status'] ?? $mitra->status ?? 'Calon',
                 'email' => $data['bidang_usaha'] === 'Perguruan Tinggi'
                     ? ($row['email'] ?? null)
                     : null,
@@ -909,6 +915,30 @@ class MitraController extends Controller
         }
 
         return $resolvedJurusanIds;
+    }
+
+    /**
+     * Keep the legacy mitra-level status as a summary for filters and dashboards.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function syncMitraStatus(Mitra $mitra, array $data): void
+    {
+        if (! in_array($data['bidang_usaha'], ['Sekolah', 'Perguruan Tinggi'], true)) {
+            return;
+        }
+
+        $statuses = $mitra->jurusans()->pluck('status');
+
+        if ($statuses->isEmpty()) {
+            return;
+        }
+
+        $status = $statuses->contains('Aktif')
+            ? 'Aktif'
+            : ($statuses->contains('Calon') ? 'Calon' : 'Tidak Aktif');
+
+        $mitra->update(['status' => $status]);
     }
 
     /**

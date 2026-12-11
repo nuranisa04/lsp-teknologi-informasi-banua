@@ -110,10 +110,7 @@
                                     "
                                 >
 
-                                    {{
-                                        $user->role?->nama_role
-                                        ?? '-'
-                                    }}
+                                    {{ $user->role?->nama_role ?? '-' }}
 
                                 </span>
 

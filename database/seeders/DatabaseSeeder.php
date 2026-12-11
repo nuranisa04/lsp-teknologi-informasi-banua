@@ -12,17 +12,16 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $adminRole = Role::firstOrCreate([
-            'nama_role' => 'Admin LSP'
+            'nama_role' => 'Admin LSP',
         ]);
 
         $pimpinanRole = Role::firstOrCreate([
-            'nama_role' => 'Pimpinan'
+            'nama_role' => 'Pimpinan',
         ]);
 
-
-        User::updateOrCreate(
+        $admin = User::updateOrCreate(
             [
-                'email' => 'admin@lsptib.co.id'
+                'email' => 'admin@lsptib.co.id',
             ],
             [
                 'id_role' => $adminRole->id_role,
@@ -32,11 +31,11 @@ class DatabaseSeeder extends Seeder
                 'status' => 'aktif',
             ]
         );
+        $admin->forceFill(['password_set_at' => now()])->save();
 
-
-        User::updateOrCreate(
+        $pimpinan = User::updateOrCreate(
             [
-                'email' => 'pimpinan@lsptib.co.id'
+                'email' => 'pimpinan@lsptib.co.id',
             ],
             [
                 'id_role' => $pimpinanRole->id_role,
@@ -46,5 +45,6 @@ class DatabaseSeeder extends Seeder
                 'status' => 'aktif',
             ]
         );
+        $pimpinan->forceFill(['password_set_at' => now()])->save();
     }
 }

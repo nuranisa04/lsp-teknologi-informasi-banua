@@ -285,7 +285,7 @@
 
                 {{-- STATUS MITRA --}}
 
-                <div class="col-md-6">
+                <div class="col-md-6" id="mitra-status-wrapper">
 
                     <label class="form-label fw-semibold">
 
@@ -322,11 +322,12 @@
                 <div class="col-12" id="jurusan-wrapper" hidden>
                     <label class="form-label fw-semibold" data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</label>
                     <div id="jurusan-rows">
-                        @foreach (old('jurusans', [['nama' => '', 'no_telepon' => '', 'email' => '', 'jenis_email' => '']]) as $index => $jurusan)
+                        @foreach (old('jurusans', [['nama' => '', 'no_telepon' => '', 'email' => '', 'jenis_email' => '', 'status' => 'Calon']]) as $index => $jurusan)
                             <div class="card border mb-3 jurusan-row p-3" data-jurusan-key="{{ !empty($jurusan['id']) ? 'id:'.$jurusan['id'] : 'index:'.$index }}">
                                 @if (!empty($jurusan['id']))<input type="hidden" name="jurusans[{{ $index }}][id]" value="{{ $jurusan['id'] }}">@endif
                                 <div class="row g-3">
                                 <div class="col-md-6"><label class="form-label">Nama <span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span></label><input class="form-control" name="jurusans[{{ $index }}][nama]" value="{{ $jurusan['nama'] ?? '' }}">@error('jurusans.'.$index.'.nama')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
+                                <div class="col-md-6"><label class="form-label">Status Kerja Sama</label><select class="form-select" name="jurusans[{{ $index }}][status]">@foreach (['Calon', 'Aktif', 'Tidak Aktif'] as $status)<option value="{{ $status }}" @selected(($jurusan['status'] ?? 'Calon') === $status)>{{ $status }}</option>@endforeach</select>@error('jurusans.'.$index.'.status')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
                                 <div class="col-md-6"><label class="form-label">Nomor Kontak <span data-jurusan-category-label data-school-label="Jurusan" data-university-label="Program Studi">Jurusan</span></label><input class="form-control" name="jurusans[{{ $index }}][no_telepon]" value="{{ $jurusan['no_telepon'] ?? '' }}" inputmode="numeric" maxlength="13"></div>
                                 <div class="col-md-6 jurusan-email-wrapper" hidden><label class="form-label">Email</label><input type="email" class="form-control" name="jurusans[{{ $index }}][email]" value="{{ $jurusan['email'] ?? '' }}" maxlength="255">@error('jurusans.'.$index.'.email')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
                                 <div class="col-md-6 jurusan-email-type-wrapper" hidden><label class="form-label">Email ini untuk</label><select class="form-select" name="jurusans[{{ $index }}][jenis_email]"><option value="">Pilih keterangan email...</option><option value="Jurusan" @selected(($jurusan['jenis_email'] ?? '') === 'Jurusan')>Jurusan</option><option value="Program Studi" @selected(($jurusan['jenis_email'] ?? '') === 'Program Studi')>Program Studi</option><option value="Fakultas" @selected(($jurusan['jenis_email'] ?? '') === 'Fakultas')>Fakultas</option></select><div class="form-text">Wajib dipilih jika email diisi.</div>@error('jurusans.'.$index.'.jenis_email')<div class="text-danger small mt-1">{{ $message }}</div>@enderror</div>
@@ -651,6 +652,7 @@ document.addEventListener(
 
         const jurusanWrapper = document.getElementById('jurusan-wrapper');
         const jurusanRows = document.getElementById('jurusan-rows');
+        const mitraStatusWrapper = document.getElementById('mitra-status-wrapper');
         const picJurusanScopeWrapper = document.getElementById('pic-jurusan-scope-wrapper');
         const additionalPics = document.getElementById('additional-pics');
         const picTemplate = document.getElementById('pic-entry-template');
@@ -750,9 +752,17 @@ document.addEventListener(
                 row.querySelector('.jurusan-email-type-wrapper').hidden = !isHigherEducation;
             });
             updateJurusanEmailRequirements();
+            updateMitraStatusVisibility();
             document.querySelectorAll('.pic-jurusan-select input[type="checkbox"]').forEach(function (input) { input.disabled = !isEducation; });
             picJurusanScopeWrapper.hidden = !isEducation;
             refreshPicJurusanOptions();
+        }
+        function updateMitraStatusVisibility() {
+            const isEducation = ['Sekolah', 'Perguruan Tinggi'].includes(kategoriMitra.value);
+            const hasNamedJurusan = Array.from(jurusanRows.querySelectorAll('.jurusan-row')).some(function (row) {
+                return row.querySelector('[name$="[nama]"]').value.trim() !== '';
+            });
+            mitraStatusWrapper.hidden = isEducation && hasNamedJurusan;
         }
         document.getElementById('add-jurusan').addEventListener('click', function () {
             const index = nextJurusanIndex++;
@@ -762,7 +772,7 @@ document.addEventListener(
                 field.remove();
             });
             template.querySelectorAll('input, select').forEach(function (field) {
-                field.value = '';
+                field.value = field.name.endsWith('[status]') ? 'Calon' : '';
                 field.name = field.name.replace(/jurusans\[\d+\]/, 'jurusans[' + index + ']');
             });
             jurusanRows.appendChild(template);
@@ -783,6 +793,7 @@ document.addEventListener(
         jurusanRows.addEventListener('click', function (event) {
             if (event.target.closest('.remove-jurusan') && jurusanRows.querySelectorAll('.jurusan-row').length > 1) {
                 event.target.closest('.jurusan-row').remove();
+                updateMitraStatusVisibility();
                 refreshPicJurusanOptions();
             }
         });
@@ -796,10 +807,12 @@ document.addEventListener(
         }
 
         jurusanRows.addEventListener('input', function () {
+            updateMitraStatusVisibility();
             refreshPicJurusanOptions();
             updateJurusanEmailRequirements();
         });
         jurusanRows.addEventListener('change', function () {
+            updateMitraStatusVisibility();
             refreshPicJurusanOptions();
             updateJurusanEmailRequirements();
         });
@@ -870,6 +883,8 @@ document.addEventListener(
                 row.querySelector('[name$="[email]"]').value = jurusan.email || '';
                 row.querySelector('[name$="[jenis_email]"]').name = 'jurusans[' + index + '][jenis_email]';
                 row.querySelector('[name$="[jenis_email]"]').value = jurusan.jenis_email || '';
+                row.querySelector('[name$="[status]"]').name = 'jurusans[' + index + '][status]';
+                row.querySelector('[name$="[status]"]').value = jurusan.status || 'Calon';
 
                 if (jurusan.id) {
                     const idField = document.createElement('input');

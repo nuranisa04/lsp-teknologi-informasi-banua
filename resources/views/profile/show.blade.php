@@ -58,7 +58,7 @@
                                 </div>
                             </div>
 
-                            @if ($user->isAdmin() || $user->isPimpinan())
+                            @if ($user->isAdmin() || $user->isPimpinan() || $user->role?->nama_role === 'PIC Mitra')
                                 <div class="d-flex flex-wrap justify-content-center gap-2">
                                     <button
                                         type="button"
@@ -78,7 +78,7 @@
                                         aria-expanded="false"
                                     >
                                         <i class="bi bi-key me-1" aria-hidden="true"></i>
-                                        Ubah Password
+                                        {{ $user->hasAppPassword() ? 'Ubah Password' : 'Atur Password' }}
                                     </button>
                                 </div>
                             @endif
@@ -147,7 +147,11 @@
                                 maxlength="255"
                                 required
                                 autocomplete="email"
+                                @if ($user->role?->nama_role === 'PIC Mitra') readonly @endif
                             >
+                            @if ($user->role?->nama_role === 'PIC Mitra')
+                                <div class="form-text">Email PIC harus tetap sama dengan data kontak mitra.</div>
+                            @endif
                             @error('email')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -202,13 +206,14 @@
             </div>
         </div>
 
+        @if ($user->isAdmin() || $user->isPimpinan() || $user->role?->nama_role === 'PIC Mitra')
         <div
             id="passwordPanel"
             class="card"
             @if (!$hasPasswordErrors) hidden @endif
         >
             <div class="card-header bg-white py-3">
-                <h3 class="h5 fw-bold mb-0">Ubah Password</h3>
+                <h3 class="h5 fw-bold mb-0">{{ $user->hasAppPassword() ? 'Ubah Password' : 'Atur Password Akun' }}</h3>
             </div>
             <div class="card-body p-4">
                 <form action="{{ route('profile.password.update') }}" method="POST">
@@ -216,6 +221,7 @@
                     @method('PUT')
 
                     <div class="row g-3">
+                        @if ($user->hasAppPassword())
                         <div class="col-12">
                             <label for="current_password" class="form-label fw-semibold">Password Saat Ini</label>
                             <input
@@ -230,6 +236,7 @@
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
+                        @endif
 
                         <div class="col-md-6">
                             <label for="password_baru" class="form-label fw-semibold">Password Baru</label>
@@ -274,6 +281,7 @@
                 </form>
             </div>
         </div>
+        @endif
     </div>
 
     <div
@@ -545,7 +553,9 @@
                         profileView.hidden = isProfileEdit;
                     }
                     profileEdit.hidden = !isProfileEdit;
-                    passwordPanel.hidden = isProfileEdit;
+                    if (passwordPanel) {
+                        passwordPanel.hidden = isProfileEdit;
+                    }
                     panel.hidden = false;
                     button.setAttribute('aria-expanded', 'true');
                 });

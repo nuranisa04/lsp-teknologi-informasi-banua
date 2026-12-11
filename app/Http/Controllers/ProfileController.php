@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class ProfileController extends Controller
 {
@@ -20,19 +21,24 @@ class ProfileController extends Controller
         return view('profile.show', compact('user'));
     }
 
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
         $user = $this->profileUser($request);
+        $emailRules = [
+            'required',
+            'email',
+            'max:255',
+            Rule::unique('users', 'email')
+                ->ignore($user->id_user, 'id_user'),
+        ];
+
+        if ($user->role?->nama_role === 'PIC Mitra') {
+            $emailRules[] = Rule::in([$user->email]);
+        }
 
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:255'],
-            'email' => [
-                'required',
-                'email',
-                'max:255',
-                Rule::unique('users', 'email')
-                    ->ignore($user->id_user, 'id_user'),
-            ],
+            'email' => $emailRules,
             'no_whatsapp' => [
                 'nullable',
                 'string',
@@ -81,26 +87,35 @@ class ProfileController extends Controller
             ->with('success', 'Profil berhasil diperbarui.');
     }
 
-    public function updatePassword(Request $request)
+    public function updatePassword(Request $request): RedirectResponse
     {
         $user = $this->profileUser($request);
 
-        $data = $request->validate([
-            'current_password' => ['required', 'current_password'],
+        $rules = [
             'password_baru' => [
                 'required',
                 'string',
                 Password::min(8),
                 'confirmed',
             ],
-        ], [
+        ];
+
+        if ($user->hasAppPassword()) {
+            $rules['current_password'] = ['required', 'current_password'];
+        }
+
+        $data = $request->validate($rules, [
+            'current_password.required' => 'Password saat ini wajib diisi.',
             'current_password.current_password' => 'Password saat ini tidak sesuai.',
+            'password_baru.required' => 'Password baru wajib diisi.',
+            'password_baru.min' => 'Password baru minimal 8 karakter.',
             'password_baru.confirmed' => 'Konfirmasi password baru tidak sama.',
         ]);
 
-        $user->update([
+        $user->forceFill([
             'password' => Hash::make($data['password_baru']),
-        ]);
+            'password_set_at' => now(),
+        ])->save();
 
         return redirect()
             ->route('profile.show')
@@ -113,11 +128,14 @@ class ProfileController extends Controller
 
         abort_unless(
             $user instanceof User
-                && ($user->isAdmin() || $user->isPimpinan()),
+                && (
+                    $user->isAdmin()
+                    || $user->isPimpinan()
+                    || $user->role?->nama_role === 'PIC Mitra'
+                ),
             403
         );
 
         return $user;
     }
-
 }

@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PicMitra;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -36,6 +39,26 @@ class UserController extends Controller
             'users.data_user',
             compact('users')
         );
+    }
+
+    private function ensurePicRoleEmailMatchesActivePic(int $roleId, string $email): void
+    {
+        $role = Role::query()->findOrFail($roleId);
+
+        if ($role->nama_role !== 'PIC Mitra') {
+            return;
+        }
+
+        $activePicCount = PicMitra::query()
+            ->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])
+            ->where('status', 'Aktif')
+            ->count();
+
+        if ($activePicCount !== 1) {
+            throw ValidationException::withMessages([
+                'email' => 'Email untuk role PIC Mitra harus cocok dengan tepat satu PIC aktif di data mitra.',
+            ]);
+        }
     }
 
     /*
@@ -70,6 +93,10 @@ class UserController extends Controller
 
         $this->adminOnly();
 
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+        ]);
+
         $data = $request->validate([
 
             'id_role' => [
@@ -80,15 +107,7 @@ class UserController extends Controller
 
             ],
 
-            'nama' => [
-
-                'required',
-
-                'string',
-
-                'max:255',
-
-            ],
+            'nama' => ['required', 'string', 'max:255'],
 
             'email' => [
 
@@ -102,16 +121,6 @@ class UserController extends Controller
 
             ],
 
-            'password' => [
-
-                'required',
-
-                'string',
-
-                'min:8',
-
-            ],
-
             'no_whatsapp' => [
                 'nullable',
                 'string',
@@ -119,29 +128,15 @@ class UserController extends Controller
                 'regex:/^[0-9]+$/',
             ],
 
-            'status' => [
-
-                'required',
-
-                Rule::in([
-
-                    'aktif',
-
-                    'tidak aktif',
-
-                ]),
-
-            ],
+            'status' => ['required', Rule::in(['aktif', 'tidak aktif'])],
 
         ], [
             'no_whatsapp.regex' => 'Nomor WhatsApp hanya boleh berisi angka.',
         ]);
 
-        $data['password'] =
-            Hash::make(
-                $data['password']
-            );
+        $data['password'] = Hash::make(Str::random(64));
 
+        $this->ensurePicRoleEmailMatchesActivePic((int) $data['id_role'], $data['email']);
         User::create($data);
 
         return redirect()
@@ -190,6 +185,10 @@ class UserController extends Controller
 
         $this->adminOnly();
 
+        $request->merge([
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
+        ]);
+
         $data = $request->validate([
 
             'id_role' => [
@@ -228,16 +227,6 @@ class UserController extends Controller
 
             ],
 
-            'password' => [
-
-                'nullable',
-
-                'string',
-
-                'min:8',
-
-            ],
-
             'no_whatsapp' => [
                 'nullable',
                 'string',
@@ -263,30 +252,7 @@ class UserController extends Controller
             'no_whatsapp.regex' => 'Nomor WhatsApp hanya boleh berisi angka.',
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | PASSWORD
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            ! empty(
-                $data['password']
-            )
-        ) {
-
-            $data['password'] =
-                Hash::make(
-                    $data['password']
-                );
-
-        } else {
-
-            unset(
-                $data['password']
-            );
-
-        }
+        $this->ensurePicRoleEmailMatchesActivePic((int) $data['id_role'], $data['email']);
 
         /*
         |--------------------------------------------------------------------------

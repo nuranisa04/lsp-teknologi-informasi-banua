@@ -190,39 +190,6 @@
                 </div>
 
 
-                {{-- PASSWORD --}}
-
-                <div class="col-md-6">
-
-                    <label class="form-label fw-semibold">
-
-                        Password
-
-                    </label>
-
-                    <input
-                        type="password"
-                        name="password"
-                        class="form-control"
-                        placeholder="Minimal 8 karakter"
-                        value=""
-                        autocomplete="new-password"
-                        readonly
-                        onfocus="this.removeAttribute('readonly')"
-                    >
-
-                    <div class="form-text">
-
-                        Password yang tersimpan tidak dapat dilihat.
-                        Isi kolom ini hanya jika ingin mengatur
-                        password baru; kosongkan jika tidak ingin
-                        mengubahnya.
-
-                    </div>
-
-                </div>
-
-
                 {{-- STATUS --}}
 
                 <div class="col-md-6">
@@ -274,6 +241,8 @@
 
 
             </div>
+
+    
 
 
             <div

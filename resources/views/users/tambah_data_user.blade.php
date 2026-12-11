@@ -175,32 +175,6 @@
                 </div>
 
 
-                {{-- PASSWORD --}}
-
-                <div class="col-md-6">
-
-                    <label class="form-label fw-semibold">
-
-                        Password
-
-                        <span class="text-danger">
-                            *
-                        </span>
-
-                    </label>
-
-                    <input
-                        type="password"
-                        name="password"
-                        class="form-control"
-                        placeholder="Minimal 8 karakter"
-                        autocomplete="new-password"
-                        required
-                    >
-
-                </div>
-
-
                 {{-- STATUS --}}
 
                 <div class="col-md-6">
@@ -225,10 +199,7 @@
                         <option
                             value="aktif"
                             @selected(
-                                old(
-                                    'status',
-                                    'aktif'
-                                ) === 'aktif'
+                                old('status', 'aktif') === 'aktif'
                             )
                         >
                             Aktif
@@ -237,8 +208,7 @@
                         <option
                             value="tidak aktif"
                             @selected(
-                                old('status')
-                                === 'tidak aktif'
+                                old('status', 'aktif') === 'tidak aktif'
                             )
                         >
                             Tidak Aktif
@@ -250,6 +220,8 @@
 
 
             </div>
+
+
 
 
             <div

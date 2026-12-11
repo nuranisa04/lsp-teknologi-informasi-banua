@@ -59,6 +59,8 @@
                         'strval',
                         is_array($oldJurusanIds) ? $oldJurusanIds : []
                     );
+                    $selectedMitra = $mitra->firstWhere('id_mitra', $selectedMitraId);
+                    $selectedUnitLabel = $selectedMitra?->academicUnitLabel() ?? 'Unit Mitra';
                 @endphp
 
                 <div class="col-12">
@@ -74,7 +76,7 @@
                             role="combobox"
                             aria-controls="pic-mitra-options"
                             aria-expanded="false"
-                            placeholder="-- Pilih Mitra --"
+                            placeholder="Pilih Mitra"
                             autocomplete="off"
                         >
                         <div id="pic-mitra-options" class="dropdown-menu w-100 p-3" style="max-height: 360px; overflow-y: auto;">
@@ -95,6 +97,7 @@
                                         id="mitra-{{ $item->id_mitra }}"
                                         data-panel="{{ $jurusanPanelId }}"
                                         data-name="{{ $item->nama_mitra }}"
+                                        data-unit-label="{{ $item->academicUnitLabel() }}"
                                         @checked($isSelected)
                                     >
                                     <label class="form-check-label fw-semibold" for="mitra-{{ $item->id_mitra }}">
@@ -115,7 +118,7 @@
                                                 @checked(in_array('all', $selectedScopes, true))
                                                 @disabled(!$isSelected)
                                             >
-                                            <label class="form-check-label" for="jurusan-all-{{ $item->id_mitra }}">Seluruh Jurusan</label>
+                                            <label class="form-check-label" for="jurusan-all-{{ $item->id_mitra }}">Seluruh {{ $item->academicUnitLabel() }}</label>
                                         </div>
                                         @foreach($item->jurusans as $jurusan)
                                             <div class="form-check">
@@ -137,7 +140,7 @@
                         @endforeach
                         </div>
                     </div>
-                    <div class="form-text">Pilih satu Mitra, lalu pilih jurusan/prodi yang ditangani PIC.</div>
+                    <div class="form-text">Pilih satu Mitra, lalu pilih <span id="pic-unit-label">{{ strtolower($selectedUnitLabel) }}</span> yang ditangani PIC.</div>
                     @error('mitra_id')
                         <div class="text-danger small mt-1">{{ $message }}</div>
                     @enderror
@@ -337,6 +340,12 @@
     const picMitraSearch = document.getElementById('pic-mitra-dropdown');
     const picMitraOptions = document.getElementById('pic-mitra-options');
     const picMitraRadios = document.querySelectorAll('.pic-mitra-radio');
+    const picUnitLabel = document.getElementById('pic-unit-label');
+
+    function updatePicUnitLabel() {
+        const selectedMitra = [...picMitraRadios].find((radio) => radio.checked);
+        picUnitLabel.textContent = (selectedMitra?.dataset.unitLabel ?? 'Unit Mitra').toLocaleLowerCase();
+    }
 
     function getPicMitraSelectionLabel() {
         const selectedMitra = [...picMitraRadios].find((radio) => radio.checked);
@@ -357,7 +366,7 @@
 
     function updatePicMitraSelectionLabel() {
         const selectedLabel = getPicMitraSelectionLabel();
-        picMitraSearch.placeholder = selectedLabel || '-- Pilih Mitra --';
+        picMitraSearch.placeholder = selectedLabel || 'Pilih Mitra';
 
         if (!picMitraOptions.classList.contains('show')) {
             picMitraSearch.value = selectedLabel;
@@ -427,6 +436,7 @@
     picMitraRadios.forEach((radio) => {
         radio.addEventListener('change', () => {
             updateJurusanPanels();
+            updatePicUnitLabel();
             updatePicMitraSelectionLabel();
         });
     });
@@ -448,6 +458,7 @@
     });
 
     updateJurusanPanels();
+    updatePicUnitLabel();
     updatePicMitraSelectionLabel();
 </script>
 

@@ -91,6 +91,10 @@
 
             min-height: 100vh;
 
+            display: flex;
+
+            flex-direction: column;
+
             position: fixed;
 
             top: 0;
@@ -113,7 +117,7 @@
 
             z-index: 1000;
 
-            overflow-y: auto;
+            overflow: hidden;
 
         }
 
@@ -260,8 +264,11 @@
         */
 
         .sidebar-menu {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
             padding: 18px 0;
-            padding-bottom: 120px;
+            padding-bottom: 18px;
         }
 
         .sidebar-menu-title {
@@ -327,10 +334,17 @@
         .sidebar .nav-link .nav-text,
         .sidebar .nav-link > span:not(.nav-icon) {
             flex: 1;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
             line-height: 1.3;
+        }
+
+        .sidebar .nav-link.nav-link--multiline .nav-text {
+            min-width: 0;
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
         }
 
         .sidebar .nav-link:hover {
@@ -2297,9 +2311,12 @@
         }
 
         .sidebar-user {
+            position: static;
+            flex: 0 0 auto;
             display: block;
-            background: rgba(12, 12, 12, .72);
-            border-top-color: rgba(255, 255, 255, .1);
+            background: transparent;
+            border-top: 1px solid rgba(255, 255, 255, .1);
+            padding: 8px 14px;
         }
 
         .sidebar-user .logout-button {
@@ -2402,10 +2419,69 @@
             border-radius: 11px;
         }
 
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .topbar-notifications {
+            width: 42px;
+            height: 42px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            color: #4b5563;
+            background: #fffdf5;
+            border: 1px solid #eee8d5;
+            border-radius: 50%;
+            font-size: 19px;
+            text-decoration: none;
+            transition: color .2s ease, border-color .2s ease, background .2s ease;
+        }
+
+        .topbar-notifications:hover,
+        .topbar-notifications:focus-visible {
+            color: #202020;
+            background: #fff8cc;
+            border-color: #e3c400;
+        }
+
+        .topbar-notifications:focus-visible {
+            outline: 3px solid rgba(244, 205, 0, .45);
+            outline-offset: 3px;
+        }
+
+        .topbar-notifications-count {
+            min-width: 18px;
+            height: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            top: -5px;
+            right: -6px;
+            padding: 0 4px;
+            color: #fff;
+            background: #dc3545;
+            border: 2px solid #fff;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
         .topbar-user-link {
             color: inherit;
             text-decoration: none;
             transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+        }
+
+        .topbar-user-menu {
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
         }
 
         .topbar-user-link:hover {
@@ -2553,10 +2629,13 @@
         @media (max-width: 991px) {
             .sidebar {
                 box-shadow: 0 6px 22px rgba(25, 25, 25, .1);
+                overflow: visible;
             }
 
             .sidebar-menu {
+                flex: 0 0 auto;
                 min-height: auto;
+                overflow: visible;
             }
 
             .main {
@@ -2652,36 +2731,103 @@
 
             {{-- DASHBOARD --}}
             <a
-                href="{{ route('dashboard') }}"
-                class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"
+                href="{{ auth()->user()->role?->nama_role === 'PIC Mitra' ? route('crm.partner.dashboard') : route('dashboard') }}"
+                class="nav-link {{ request()->routeIs('dashboard', 'crm.partner.dashboard') ? 'active' : '' }}"
             >
                 <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
                 <span class="nav-text">Dashboard</span>
             </a>
 
-            <div class="sidebar-menu-title">
-                Data
-            </div>
+            @if(auth()->user()->role?->nama_role === 'PIC Mitra')
+                <a
+                    href="{{ route('crm.partner') }}"
+                    class="nav-link {{ request()->routeIs('crm.partner') ? 'active' : '' }}"
+                >
+                    <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                    <span class="nav-text">Pengajuan Kerja Sama</span>
+                </a>
 
-            {{-- DATA MITRA --}}
-            <a
-                href="{{ route('mitra.index') }}"
-                class="nav-link {{ request()->routeIs('mitra.*') ? 'active' : '' }}"
-            >
-                <i class="bi bi-buildings-fill" aria-hidden="true"></i>
-                <span class="nav-text">Data Mitra</span>
-            </a>
+                <a
+                    href="{{ route('crm.mou.index') }}"
+                    class="nav-link {{ request()->routeIs('crm.mou.*') ? 'active' : '' }}"
+                >
+                    <i class="bi bi-file-earmark-check" aria-hidden="true"></i>
+                    <span class="nav-text">Data MoU</span>
+                </a>
+            @else
+                <div class="sidebar-menu-title">
+                    Data
+                </div>
 
-            {{-- DATA PIC --}}
-            <a
-                href="{{ route('pic.index') }}"
-                class="nav-link {{ request()->routeIs('pic.*') ? 'active' : '' }}"
-            >
-                <i class="bi bi-person-vcard-fill" aria-hidden="true"></i>
-                <span class="nav-text">Data PIC</span>
-            </a>
+                {{-- DATA MITRA --}}
+                <a
+                    href="{{ route('mitra.index') }}"
+                    class="nav-link {{ request()->routeIs('mitra.*') ? 'active' : '' }}"
+                >
+                    <i class="bi bi-buildings-fill" aria-hidden="true"></i>
+                    <span class="nav-text">Data Mitra</span>
+                </a>
 
-            {{-- PENGGUNA --}}
+                {{-- DATA PIC --}}
+                <a
+                    href="{{ route('pic.index') }}"
+                    class="nav-link {{ request()->routeIs('pic.*') ? 'active' : '' }}"
+                >
+                    <i class="bi bi-person-vcard-fill" aria-hidden="true"></i>
+                    <span class="nav-text">Data PIC</span>
+                </a>
+
+                @if(auth()->user()->isAdmin() || auth()->user()->isPimpinan())
+                    <a
+                        href="{{ route('crm.mou.index') }}"
+                        class="nav-link {{ request()->routeIs('crm.mou.*') ? 'active' : '' }}"
+                    >
+                        <i class="bi bi-file-earmark-check" aria-hidden="true"></i>
+                        <span class="nav-text">Data MoU</span>
+                    </a>
+                @endif
+            @endif
+
+            @if(auth()->user()->role?->nama_role !== 'PIC Mitra')
+                <div class="sidebar-menu-title">
+                    HUBUNGAN MITRA
+                </div>
+
+                <a
+                    href="{{ route('crm.dashboard') }}"
+                    class="nav-link nav-link--multiline {{ request()->routeIs('crm.dashboard') ? 'active' : '' }}"
+                >
+                    <i class="bi bi-kanban-fill" aria-hidden="true"></i>
+                    <span class="nav-text">Status Kerja Sama Calon Mitra</span>
+                </a>
+            @endif
+
+            @if(auth()->user()->isAdmin())
+                <a href="{{ route('crm.interactions') }}" class="nav-link {{ request()->routeIs('crm.interactions*') ? 'active' : '' }}">
+                    <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                    <span class="nav-text">Riwayat Interaksi</span>
+                </a>
+                <a href="{{ route('crm.follow-ups') }}" class="nav-link {{ request()->routeIs('crm.follow-ups*') ? 'active' : '' }}">
+                    <i class="bi bi-alarm" aria-hidden="true"></i>
+                    <span class="nav-text">Follow-Up</span>
+                </a>
+                <a href="{{ route('crm.whatsapp') }}" class="nav-link {{ request()->routeIs('crm.whatsapp*') ? 'active' : '' }}">
+                    <i class="bi bi-whatsapp" aria-hidden="true"></i>
+                    <span class="nav-text">Pesan WhatsApp</span>
+                </a>
+                <a href="{{ route('crm.meetings') }}" class="nav-link {{ request()->routeIs('crm.meetings*') ? 'active' : '' }}">
+                    <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                    <span class="nav-text">Jadwal Meeting</span>
+                </a>
+            @endif
+
+            @if(auth()->user()->isAdmin() || auth()->user()->isPimpinan())
+                <a href="{{ route('crm.partnerships') }}" class="nav-link nav-link--multiline {{ request()->routeIs('crm.partnerships*') ? 'active' : '' }}">
+                    <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                    <span class="nav-text">Pengajuan Kerja Sama</span>
+                </a>
+            @endif
+
             @if(auth()->user()->isAdmin())
                 <div class="sidebar-menu-title">
                     Manajemen
@@ -2699,38 +2845,6 @@
         </div>
 
 
-        {{-- =====================================================
-        USER SIDEBAR
-        ====================================================== --}}
-
-        <div class="sidebar-user">
-
-            {{-- LOGOUT --}}
-            <form
-                action="{{ route('logout') }}"
-                method="POST"
-                class="logout-button"
-            >
-
-                @csrf
-
-                <button
-                    type="submit"
-                    class="btn btn-outline-light btn-sm w-100"
-                >
-
-                    <i
-                        class="bi bi-box-arrow-right me-1"
-                    ></i>
-
-                    Keluar
-
-                </button>
-
-            </form>
-
-        </div>
-
     </aside>
 
 
@@ -2746,6 +2860,10 @@
 
             @php
                 $topbarUser = auth()->user();
+                $topbarUnreadNotificationCount = \App\Models\CrmNotification::query()
+                    ->where('id_user', $topbarUser->getAuthIdentifier())
+                    ->where('status_baca', false)
+                    ->count();
                 $topbarDisplayName = filled($topbarUser->nama)
                     ? $topbarUser->nama
                     : ($topbarUser->isAdmin()
@@ -2755,48 +2873,78 @@
                             : ($topbarUser->role?->nama_role ?? 'Pengguna')));
             @endphp
 
-            {{-- USER TOPBAR --}}
-            <a
-                href="{{ route('profile.show') }}"
-                class="topbar-user topbar-user-link"
-                aria-label="Buka profil {{ $topbarDisplayName }}"
-            >
-
-
-                <div class="topbar-user-icon">
-                    <img
-                        id="topbarProfilePhoto"
-                        src="{{ auth()->user()->foto_profile ? asset('storage/' . auth()->user()->foto_profile) : '' }}"
-                        alt=""
-                        class="topbar-user-photo"
-                        @if (!auth()->user()->foto_profile) hidden @endif
-                    >
-                    <i
-                        id="topbarProfileFallback"
-                        class="bi bi-person-fill"
-                        @if (auth()->user()->foto_profile) hidden @endif
-                    ></i>
-
-                </div>
-
-
-                <div class="topbar-user-info">
-
-                    <div class="topbar-user-name">
-
-                        {{ $topbarDisplayName }}
-
-                    </div>
-
-                    @if(filled($topbarUser->nama) && $topbarUser->role?->nama_role !== $topbarUser->nama)
-                        <div class="topbar-user-role">
-                            {{ $topbarUser->role?->nama_role }}
-                        </div>
+            <div class="topbar-actions">
+                <a
+                    href="{{ route('crm.notifications') }}"
+                    class="topbar-notifications"
+                    aria-label="Notifikasi{{ $topbarUnreadNotificationCount > 0 ? ', '.$topbarUnreadNotificationCount.' belum dibaca' : '' }}"
+                    title="Notifikasi"
+                >
+                    <i class="bi bi-bell" aria-hidden="true"></i>
+                    @if($topbarUnreadNotificationCount > 0)
+                        <span class="topbar-notifications-count">
+                            {{ $topbarUnreadNotificationCount > 99 ? '99+' : $topbarUnreadNotificationCount }}
+                        </span>
                     @endif
+                </a>
 
+                <div class="dropdown">
+                    <button
+                        type="button"
+                        class="topbar-user topbar-user-link topbar-user-menu dropdown-toggle"
+                        id="topbar-user-menu"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        aria-label="Menu pengguna {{ $topbarDisplayName }}"
+                    >
+                        <div class="topbar-user-icon">
+                            <img
+                                id="topbarProfilePhoto"
+                                src="{{ auth()->user()->foto_profile ? asset('storage/' . auth()->user()->foto_profile) : '' }}"
+                                alt=""
+                                class="topbar-user-photo"
+                                @if (!auth()->user()->foto_profile) hidden @endif
+                            >
+                            <i
+                                id="topbarProfileFallback"
+                                class="bi bi-person-fill"
+                                @if (auth()->user()->foto_profile) hidden @endif
+                            ></i>
+                        </div>
+
+                        <div class="topbar-user-info">
+                            <div class="topbar-user-name">
+                                {{ $topbarDisplayName }}
+                            </div>
+
+                            @if(filled($topbarUser->nama) && $topbarUser->role?->nama_role !== $topbarUser->nama)
+                                <div class="topbar-user-role">
+                                    {{ $topbarUser->role?->nama_role }}
+                                </div>
+                            @endif
+                        </div>
+                    </button>
+
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="topbar-user-menu">
+                        <li>
+                            <a class="dropdown-item" href="{{ route('profile.show') }}">
+                                <i class="bi bi-person me-2" aria-hidden="true"></i>
+                                Profil
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <form action="{{ route('logout') }}" method="POST">
+                                @csrf
+                                <button class="dropdown-item text-danger" type="submit">
+                                    <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>
+                                    Keluar
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
                 </div>
-
-            </a>
+            </div>
 
         </header>
 
@@ -2854,38 +3002,6 @@
                         class="btn-close"
                         data-bs-dismiss="alert"
                     ></button>
-
-                </div>
-
-            @endif
-
-
-            {{-- VALIDATION ERROR --}}
-            @if($errors->any())
-
-                <div
-                    class="alert alert-danger"
-                    role="alert"
-                >
-
-                    <div class="fw-bold mb-2">
-
-                        Data belum dapat disimpan.
-
-                    </div>
-
-
-                    <ul class="mb-0">
-
-                        @foreach($errors->all() as $error)
-
-                            <li>
-                                {{ $error }}
-                            </li>
-
-                        @endforeach
-
-                    </ul>
 
                 </div>
 

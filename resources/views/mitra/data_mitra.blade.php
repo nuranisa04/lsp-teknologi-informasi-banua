@@ -318,33 +318,23 @@
                             <td class="text-center">
 
                                 @if(
-                                    $item->status === 'Aktif'
+                                    in_array($item->bidang_usaha, ['Sekolah', 'Perguruan Tinggi'], true)
+                                    && $item->jurusans->isNotEmpty()
                                 )
-
-                                    <span
-                                        class="badge bg-success"
-                                    >
-                                        Aktif
-                                    </span>
-
-                                @elseif(
-                                    $item->status === 'Tidak Aktif'
-                                )
-
-                                    <span
-                                        class="badge bg-secondary"
-                                    >
-                                        Tidak Aktif
-                                    </span>
-
+                                    <div class="d-inline-flex flex-column align-items-start gap-1 text-start">
+                                        @foreach ($item->jurusans as $jurusan)
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="small">{{ $jurusan->nama_jurusan }}</span>
+                                                <span class="badge {{ $jurusan->status === 'Aktif' ? 'bg-success' : ($jurusan->status === 'Tidak Aktif' ? 'bg-secondary' : 'bg-warning text-dark') }}">
+                                                    {{ $jurusan->status }}
+                                                </span>
+                                            </div>
+                                        @endforeach
+                                    </div>
                                 @else
-
-                                    <span
-                                        class="badge bg-warning text-dark"
-                                    >
-                                        Calon
+                                    <span class="badge {{ $item->status === 'Aktif' ? 'bg-success' : ($item->status === 'Tidak Aktif' ? 'bg-secondary' : 'bg-warning text-dark') }}">
+                                        {{ $item->status }}
                                     </span>
-
                                 @endif
 
                             </td>

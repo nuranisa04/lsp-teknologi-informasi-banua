@@ -102,7 +102,7 @@
                         </th>
 
                         <th>
-                            Jurusan / Program Studi
+                            Unit Mitra yang Ditangani
                         </th>
 
                         <th>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -34,9 +35,21 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'password_set_at' => 'datetime',
         ];
     }
 
+    /**
+     * Memeriksa apakah pengguna sudah mengatur password akun aplikasi.
+     */
+    public function hasAppPassword(): bool
+    {
+        return $this->password_set_at !== null;
+    }
+
+    /**
+     * Relasi dengan tabel roles.
+     */
     public function role(): BelongsTo
     {
         return $this->belongsTo(
@@ -46,6 +59,9 @@ class User extends Authenticatable
         );
     }
 
+    /**
+     * Relasi dengan data mitra.
+     */
     public function mitras(): HasMany
     {
         return $this->hasMany(
@@ -55,11 +71,38 @@ class User extends Authenticatable
         );
     }
 
+    /**
+     * Relasi dengan akun Google.
+     */
+    public function googleAccount(): HasOne
+    {
+        return $this->hasOne(
+            GoogleAccount::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    public function googleCalendarAccount(): HasOne
+    {
+        return $this->hasOne(
+            GoogleCalendarAccount::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    /**
+     * Memeriksa apakah pengguna merupakan Admin.
+     */
     public function isAdmin(): bool
     {
         return $this->role?->nama_role === 'Admin LSP';
     }
 
+    /**
+     * Memeriksa apakah pengguna merupakan Pimpinan.
+     */
     public function isPimpinan(): bool
     {
         return $this->role?->nama_role === 'Pimpinan';

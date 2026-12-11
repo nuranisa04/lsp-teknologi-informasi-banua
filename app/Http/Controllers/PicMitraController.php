@@ -333,17 +333,18 @@ class PicMitraController extends Controller
             ->pluck('id_jurusan_mitra')
             ->map(static fn ($id): string => (string) $id)
             ->all();
+        $unitLabel = $mitra->academicUnitLabel();
 
         if (count($selectedScopes) !== count(array_unique($selectedScopes))) {
             throw ValidationException::withMessages([
-                'jurusans' => 'Jurusan yang sama tidak boleh dipilih lebih dari sekali.',
+                'jurusans' => "{$unitLabel} yang sama tidak boleh dipilih lebih dari sekali.",
             ]);
         }
 
         if (in_array('all', $selectedScopes, true)) {
             if (count($selectedScopes) !== 1) {
                 throw ValidationException::withMessages([
-                    'jurusans' => 'Seluruh jurusan tidak dapat dipilih bersama jurusan tertentu.',
+                    'jurusans' => "Seluruh {$unitLabel} tidak dapat dipilih bersama pilihan tertentu.",
                 ]);
             }
 
@@ -357,7 +358,7 @@ class PicMitraController extends Controller
 
         if (array_diff($selectedScopes, $availableJurusanIds) !== []) {
             throw ValidationException::withMessages([
-                'jurusans' => 'Jurusan yang dipilih tidak sesuai dengan Mitra.',
+                'jurusans' => "Pilihan {$unitLabel} tidak sesuai dengan Mitra.",
             ]);
         }
 
